@@ -1,4 +1,4 @@
-"""Windows 原生工具链、COFF 检查、整库链接和平台自有头文件验证。"""
+"""Windows 原生工具链、COFF 检查、整库链接和共用头文件验证。"""
 from __future__ import annotations
 from functools import lru_cache
 import argparse
@@ -335,7 +335,7 @@ def verify_windows_archives(root, headers_root=None):
     }
     if bad_symbols or bad_members or any(allowed_loaders.get(name) != refs for name, refs in loader_objects.items()):
         raise RuntimeError(f'禁用实现或未审查的动态加载引用：{bad_symbols}, {bad_members}, {loader_objects}')
-    configuration = ((headers_root or root / 'include') / 'openssl/configuration.h').read_text(encoding='utf-8')
+    configuration = configuration_macros(headers_root or root / 'include')
     for feature in ['DSO', 'ENGINE', 'AUTOLOAD_CONFIG', 'QUIC', 'SSL3', 'WEAK_SSL_CIPHERS']:
         if not re.search(r'#\s*define\s+OPENSSL_NO_' + feature + r'\b', configuration):
             raise RuntimeError(f'配置未关闭 {feature}')
@@ -425,33 +425,50 @@ def compare_headers(generated, shared, generated_names):
     return differences
 
 
-def verify_windows_headers(build, headers, shared):
-    from build_openssl import LOCAL
+def verify_windows_headers(build, headers):
+    from build_openssl import LOCAL, digest
+    from package_openssl_sdk import shared_header_bytes, files
     t = tools()
-    generated = sorted(name.removeprefix('include/') for name in configdata(build)['generate']
+    data = configdata(build)
+    generated = sorted(name.removeprefix('include/') for name in data['generate']
                        if name.startswith('include/openssl/') and name.endswith('.h'))
-    differences = compare_headers(headers, shared, generated)
+    original = build / 'sdk/include'
     for name in generated:
-        if (headers / name).read_bytes() != (build / 'include' / name).read_bytes():
-            raise RuntimeError(f'平台头文件与原始生成文件不同：{name}')
-    source_include = (build / configdata(build)['config']['sourcedir'] / 'include').resolve()
+        if (original / name).read_bytes() != (build / 'include' / name).read_bytes():
+            raise RuntimeError(f'原始 SDK 头文件与生成文件不同：{name}')
+    actual = {r['path']: (headers / r['path']).read_bytes() for r in files(headers)}
+    if shared_header_bytes(build) != actual:
+        raise RuntimeError('共用头文件不符合 Windows 原始配置的已审查合并规则')
+    differences = compare_headers(original, headers, generated)
+    source_include = (build / data['config']['sourcedir'] / 'include').resolve()
     with tempfile.TemporaryDirectory(dir=LOCAL) as temp:
         root = Path(temp)
         source = root / 'headers.cpp'
-        # applink.c 不是公共 .h；其余全部公共头文件在同一翻译单元检查。
-        source.write_text(''.join(f'#include <{p.relative_to(headers).as_posix()}>\n' for p in sorted(headers.rglob('*.h'))), encoding='utf-8')
+        source.write_text(''.join(f'#include <{p.relative_to(headers).as_posix()}>\n' for p in sorted(headers.rglob('*.h')))
+                          + 'static_assert(sizeof(BN_ULONG) == 8);\nstatic_assert(sizeof(RC4_INT) == 4);\n', encoding='utf-8')
         execute(['cl', '/nologo', '/W4', '/WX', '/std:c++20', '/MD', '/EHsc', '/utf-8',
                  '/I' + str(headers), '/c', source, '/Fo' + str(root / 'headers.obj')], cwd=root, env=t.env)
-        # 同时包含全部公共头文件，比较全体预处理宏（含 configuration.h）。
         def macros(include):
             return set(execute([t.tool('clang-cl'), '/nologo', '/std:c++20', '/MD', '/E',
                                '/clang:-dM', '/clang:--target=x86_64-pc-windows-msvc',
                                '/I' + str(include), '/I' + str(source_include), source], cwd=root, env=t.env, capture=True).splitlines())
         if macros(headers) != macros(build / 'include'):
-            raise RuntimeError('Windows 平台头文件与原始配置的预处理宏不同')
-    return dict(status='通过', method='cl /W4 /WX /std:c++20 全公共头文件；clang-cl 全部预处理宏相等',
+            raise RuntimeError('共用头文件与 Windows 原始配置的预处理宏不同')
+    return dict(status='通过', method='cl /W4 /WX /std:c++20 全公共头文件及类型断言；clang-cl 与 Windows 原始生成头文件全部宏相等',
                 generated_headers=generated, shared_header_differences=differences,
-                non_generated_headers='与根目录共用头文件逐字节一致')
+                non_generated_headers='与原始公共头文件逐字节一致',
+                configuration_sha256=digest(headers / 'openssl/configuration.h'))
+
+
+def configuration_macros(headers):
+    from build_openssl import LOCAL
+    t = tools()
+    with tempfile.TemporaryDirectory(dir=LOCAL) as temp:
+        source = Path(temp) / 'config.cpp'
+        source.write_text('#include <openssl/configuration.h>\n', encoding='utf-8')
+        return execute([t.tool('clang-cl'), '/nologo', '/std:c++20', '/MD', '/E', '/clang:-dM',
+                        '/clang:--target=x86_64-pc-windows-msvc', '/I' + str(headers), source],
+                       env=t.env, capture=True)
 
 
 def self_test():

@@ -30,10 +30,15 @@ extern "C" {
 /* clang-format off */
 /* OGPlay 打包生成：仅按编译目标选择平台差异，其余配置与上游一致。 */
 #if !((defined(__APPLE__) && defined(__MACH__) && (defined(__aarch64__) || defined(__x86_64__))) \
-      || (defined(__ANDROID__) && defined(__aarch64__)))
+      || (defined(__ANDROID__) && defined(__aarch64__)) \
+      || (defined(_WIN32) && defined(_WIN64) && (defined(_M_X64) || defined(__x86_64__)) && !defined(_M_ARM64EC)))
 # error "OGPlay OpenSSL SDK：尚未支持此编译目标"
 #endif
-#if defined(__APPLE__) && defined(__MACH__)
+#if defined(_WIN32)
+# ifndef OPENSSL_SYS_WIN64A
+#  define OPENSSL_SYS_WIN64A 1
+# endif
+#elif defined(__APPLE__) && defined(__MACH__)
 # ifndef OPENSSL_SYS_MACOSX
 #  define OPENSSL_SYS_MACOSX 1
 # endif
@@ -180,9 +185,11 @@ extern "C" {
 # ifndef OPENSSL_NO_WEAK_SSL_CIPHERS
 #  define OPENSSL_NO_WEAK_SSL_CIPHERS
 # endif
+#if !defined(_WIN32)
 # ifndef OPENSSL_NO_WINSTORE
 #  define OPENSSL_NO_WINSTORE
 # endif
+#endif
 # ifndef OPENSSL_NO_ZLIB
 #  define OPENSSL_NO_ZLIB
 # endif
@@ -215,10 +222,15 @@ extern "C" {
     /* clang-format on */
     /* Only one for the following should be defined */
     /* clang-format off */
+#if defined(_WIN32)
+#  undef SIXTY_FOUR_BIT_LONG
+#  define SIXTY_FOUR_BIT
+#else
 #  define SIXTY_FOUR_BIT_LONG
     /* clang-format on */
     /* clang-format off */
 #  undef SIXTY_FOUR_BIT
+#endif
     /* clang-format on */
     /* clang-format off */
 #  undef THIRTY_TWO_BIT

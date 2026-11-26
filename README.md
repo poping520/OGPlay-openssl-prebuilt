@@ -26,19 +26,21 @@
 | macOS arm64 | darwin64-arm64-cc | macOS 13.3 | include |
 | macOS x64 | darwin64-x86_64-cc | macOS 13.3 | include |
 | Android arm64-v8a | android-arm64 | API 23，NDK r30 | include |
-| Windows x64 | VC-WIN64A | 未单独验收最低 Windows 版本 | windows-x64/release/include |
+| Windows x64 | VC-WIN64A | 未单独验收最低 Windows 版本 | include |
 
-macOS 与 Android 三个平台共用根目录 `include/`。打包工具对上游生成的 `configuration.h` 中两处
-已确认差异使用条件宏：macOS 定义 `OPENSSL_SYS_MACOSX` 且 `RC4_INT` 为
-`unsigned int`；Android 不定义该平台宏且 `RC4_INT` 为 `unsigned char`。
-同一个配置文件根据编译器内建目标宏选择，消费方无需额外定义宏。不修改上游源码或
-构建目录；其余头文件必须逐字节一致，出现新的差异时打包失败，要求维护者审查。
-三个目标都用对应编译器核对共用配置和原始生成配置的全部预处理宏逐项相等。
+四个平台共用根目录 `include/` 和 `licenses/`，平台清单的 `shared_headers` 为
+`include`、`shared_licenses` 为 `licenses`，均相对于 SDK 根目录。Windows release
+不再保留自有 include。头文件与许可证清单记录逐文件大小和 SHA-256。
 
-macOS/Android 清单的 `shared_headers` 为 `include`；Windows 为 `""`，使用平台自有头文件。
-四个平台的 `shared_licenses` 均为 `licenses`，
-均相对于 SDK 根目录。头文件及许可证目录附带记录路径、字节数和 SHA-256 的
-`manifest.json`。
+`configuration.h` 根据编译器内建目标宏选择：macOS 的 `OPENSSL_SYS_MACOSX`、Windows
+x64 的 `OPENSSL_SYS_WIN64A`；macOS/Android 使用 LP64 的 `SIXTY_FOUR_BIT_LONG`，
+Windows 使用 LLP64 的 `SIXTY_FOUR_BIT`；仅非 Windows 定义 `OPENSSL_NO_WINSTORE`；
+Android 的 `RC4_INT` 为 `unsigned char`，其他三个目标为 `unsigned int`。
+消费方无需手动定义平台配置。准入仅接受上述四种目标，Windows ARM64/ARM64EC/x86 均拒绝。
+
+打包只修改 SDK 头文件副本；Windows 生成文件的 CRLF 和已知生成器注释归一化为与
+共用文件一致的 LF 与注释，非生成头文件必须逐字节相同。其余差异拒绝打包。
+合并配置须通过目标预处理宏等价检查；本次合并的验证范围见文末。
 
 ## 配置与链接
 
@@ -60,8 +62,8 @@ QUIC 协议对象、ENGINE 和真实 DSO 平台加载后端均不存在；macOS/
 动态加载函数引用，Windows 则逐对象区分系统兼容探测（见下文）。不把这些上游入口
 误报成禁用失败。
 
-macOS/Android 消费时将仓库根目录的 `include/` 加入搜索路径，使用 `<openssl/ssl.h>` 等
-公共接口。按平台 `manifest.json` 中的 `link_order` 链接：先 `lib/libssl.a`，
+消费时将仓库根目录的 `include/` 加入搜索路径，使用 `<openssl/ssl.h>` 等
+公共接口。macOS/Android 按平台 `manifest.json` 中的 `link_order` 链接：先 `lib/libssl.a`，
 后 `lib/libcrypto.a`。`consumer_defines`、`system_frameworks`、`system_libraries`
 和 `consumer_link_options` 均为空数组，这是两个归档整库强制链接实测的结果。
 无需额外的 Apple framework 或显式 `-ldl`。
@@ -149,22 +151,21 @@ manifest；这些引用不属于 DSO 后端。第三方 QUIC TLS API、quic_vlin
 `winstore` 及其余 Windows 专有组件保持上游默认；保留实现不代表授权读取默认信任路径。
 
 Windows 库位于 `windows-x64/release/lib/`，链接顺序为 `libssl.lib`、`libcrypto.lib`。
-头文件只使用 `windows-x64/release/include/`，不要混入根目录 `include/`。
-非生成头文件必须与根目录共用头文件逐字节一致；所有生成头文件原样复制，
+头文件统一使用根目录 `include/`。非生成头文件与原始构建逐字节一致；生成头文件仅按
+上述已审查规则合并和归一化，
 逐文件差异完整记在平台 manifest 的 `header_configuration.shared_header_differences`。
 
-28 个生成头文件还保留原生 Windows Perl 输出的 CRLF；根目录对应文件为 LF。
-清单为每个差异文件记录两侧换行统计，公共非生成头文件没有换行转换。
+Windows 原始构建中的 28 个生成头文件使用 CRLF，共用目录使用 LF。清单记录原始
+Windows 头文件与共用头文件的逐文件差异和两侧换行统计；非生成头文件不转换换行。
 
 头文件差异逐项清单：
 
-- `configuration.h`：生成器注释改用 Windows 模板及路径；去除共用头文件的
-  Apple/Android 准入与条件分发，定义 `OPENSSL_SYS_WIN64A`；不定义
-  `OPENSSL_NO_WINSTORE`；LLP64 使用 `SIXTY_FOUR_BIT`，取消 `SIXTY_FOUR_BIT_LONG`；
-  `RC4_INT` 固定为 `unsigned int`，不再按 Android 分支选择。其余禁用功能保持一致。
-- 其余差异文件（均仅生成器注释中的 `Makefile` → `makefile`、`/` → `\`）：
+- `configuration.h`：生成器注释归一化；四目标准入与平台标记、winstore、LP64/LLP64
+  位宽和 RC4_INT 均按编译器内建宏分支。Windows 分支与原始生成配置相等，其他目标
+  的有效宏与此前共用配置相等，禁用功能不变。
+- 其余差异文件仅有生成器注释（`Makefile`/`makefile`、路径分隔符）或换行差异：
   `asn1.h`、`asn1t.h`、`bio.h`、`cmp.h`、`cms.h`、`comp.h`、`conf.h`、`core_names.h`、`crmf.h`、`crypto.h`、`ct.h`、`err.h`、`ess.h`、`fipskey.h`、`lhash.h`、`ocsp.h`、`opensslv.h`、`pkcs12.h`、`pkcs7.h`、`safestack.h`、`srp.h`、`ssl.h`、`ui.h`、`x509.h`、`x509_acert.h`、`x509_vfy.h`、`x509v3.h`。
-- 原始生成配置与平台头文件的全部公共头文件预处理宏逐项比较；同时用 cl
+- Windows 原始生成配置与共用头文件的全部公共头文件预处理宏逐项比较；同时用 cl
   `/W4 /WX /std:c++20` 编译包含全部公共头文件的同一翻译单元。
 
 Windows 配置探针使用真实、语法有效的 `ssl_conf`，加载后会把默认最低协议设为 TLS 1.3、
@@ -175,7 +176,7 @@ Windows 配置探针使用真实、语法有效的 `ssl_conf`，加载后会把�
 ### Windows 本次实际验证（2026-11-26）
 
 - 原版源码与固定 tarball 的全部文件一致。clone 后及扩展后的两个工具自测、共用头文件与
-  许可证校验通过；已有三个平台及根目录 include/licenses 的全部 Git 文件逐字节不变。
+  许可证校验通过；Windows 初次发布时，已有三个平台及根目录 include/licenses 均未改动。
   原三个平台的 Configure 参数、基础清单字段与六个归档解析结果也与修改前一致。
 - 两个库的全部 1,072 个对象为 COFF x64（libssl 51、libcrypto 1,021）。逐对象无
   `/EXPORT:`、静态或调试 CRT 默认库；实际默认库指令集合为空（上游 `/Zl`），
@@ -214,3 +215,20 @@ Windows 配置探针使用真实、语法有效的 `ssl_conf`，加载后会把�
 | lib/libcrypto.lib | 18,255,784 | `dd54db69d76b146f9559e709b27651fbfd3f7bfa123330877e8b6abed40a69be` |
 
 逐文件大小与哈希以 [Windows 清单](windows-x64/release/manifest.json) 为准。
+
+## 四平台头文件合并验证（2026-11-26）
+
+四个平台的 `shared_headers` 现统一为 `include`，Windows 自有头文件副本已删除。
+根目录公共头文件仅 configuration.h 发生变化，其余公共头文件、所有静态库和许可证
+逐字节保持原值；仅相关清单随布局和配置更新。未重编译 OpenSSL，也未重复运行上游测试。
+
+- LLVM 23.1.5 在 Windows 上按四个目标分别预处理，共用配置的全部宏与合并前对应
+  配置相等。macOS/Android 原始配置经规范化规则得到的共用 configuration.h 也与
+  Windows 原始配置的规范化结果逐字节相等。
+- Windows 全部公共头文件经 cl `/W4 /WX /std:c++20` 及类型断言通过，clang-cl 与
+  原始 Windows 生成头文件的全部公共宏相等；整库链接及 cl/clang-cl 离线冒烟通过。
+- Android 使用 Windows 版 NDK r30，按 API 23 与新共用头文件消费原静态库，
+  PJZ110（ARM64、API 35）完整离线冒烟通过，设备临时目录已清理。
+- macOS arm64/x64 本次完成配置宏等价及制品哈希核对，当前 Windows 主机无法原生
+  编译或运行 macOS 消费程序，本次未重跑 macOS 冒烟。前文 macOS 原生/Rosetta 结果
+  属于合并前验证。日志保留在 `.local/include-merge/`。

@@ -90,6 +90,7 @@
   ],
   "header_configuration": {
     "status": "通过",
-    "method": "目标编译器 -dM：与原始生成配置的全部宏逐项相等"
+    "method": "Windows LLVM 23.1.5 --target -dM：全部配置宏与合并前各目标配置相等",
+    "configuration_sha256": "98a1d4dff494b44822e1b116fa8c51756acd005a707c58aea44b28129e518392"
   }
 }

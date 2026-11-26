@@ -52,9 +52,9 @@ python3 tools/package_openssl_sdk.py package --build .local/android-arm64
 `--licenses` 可指定共享目录目标。
 
 `package-headers` 默认比较三个构建结果，也可重复传入 `--build` 指定目标。
-只有 `configuration.h` 中的 `OPENSSL_SYS_MACOSX` 和 `RC4_INT` 差异允许合并，
-合并后在同一个文件里用编译器内建平台宏区分，不增加配置分发头文件，不修改上游源码。
-其余头文件必须逐字节一致，否则失败。每个目标都会用对应编译器的 `-dM` 输出证明
+configuration.h 的平台标记、LP64/LLP64 位宽、winstore 和 RC4_INT 差异在同一个
+文件内按目标宏选择，不增加配置分发头文件，不修改上游源码。Windows 生成头文件
+仅归一化 CRLF 和已知生成器注释；非生成文件及其余差异必须逐字节一致，否则失败。每个目标都会用对应编译器的 `-dM` 输出证明
 合并配置与原始配置的全部预处理宏相等。平台打包再次核对共用头文件并记录等价结果。
 
 首次发布先验证暂存包，再将 `include/`、`licenses/` 和三个平台目录整体移到
@@ -72,7 +72,7 @@ python3 tools/package_openssl_sdk.py --self-test
 
 平台复验会验证文件集合、大小和哈希、头文件、许可证、对象属性，并重新执行整库链接。
 清单的 `shared_headers` 为空字符串时表示本平台 release/include，`include` 表示根目录
-共用头文件。macOS/Android 采用后者，Windows 使用前者；许可证均共用根目录 licenses。
+共用头文件。当前四个平台均使用后者，许可证共用根目录 licenses。
 
 ## 离线消费冒烟
 
@@ -142,23 +142,25 @@ DSO 后端空对象不得有任何外部定义或引用；系统兼容探测的 
 仅允许已审查的 cryptlib/bio_addr 对象，结果逐项记入清单。
 系统库先用候选全集整库链接，再逐项移除并重链，根据未解析符号记录实际所需项。
 
-Windows 不参与 `package-headers` 的三平台共用头文件合并。暂存时把已有根目录
-`include/`、`licenses/` 原样复制到新的暂存根，仅作为对照和共用许可证；不重新生成。
+Windows 通过同一 `package-headers` 规则生成四平台共用配置。默认仍比较原三个
+macOS/Android 构建；可重复传入 --build 指定已有构建，Windows 单独构建也可生成
+相同的共用头文件。随后各平台打包均核对自身原始配置与共用头文件是否等价。
 
 ```powershell
 New-Item -ItemType Directory .local/openssl-sdk
-Copy-Item -Recurse include .local/openssl-sdk/include
 Copy-Item -Recurse licenses .local/openssl-sdk/licenses
+python tools/package_openssl_sdk.py package-headers --build .local/windows-x64 --headers .local/openssl-sdk/include --perl $perl
 python tools/package_openssl_sdk.py package --platform windows --cpu x64 --build .local/windows-x64 --perl $perl
 python tools/package_openssl_sdk.py verify --platform windows --cpu x64 --sdk .local/openssl-sdk/windows-x64/release --perl $perl
 python tools/smoke_openssl_sdk.py --platform windows --cpu x64 --sdk .local/openssl-sdk/windows-x64/release --compiler both --perl $perl
 ```
 
 目标必须不存在，临时目录完成后改名。验证通过后，将暂存的 `windows-x64/` 整体移至
-仓库根目录（根目录对应目标也必须不存在），已有三个平台及 include/licenses 不移动、不覆盖。
-平台复验同时重新比较头文件差异、核对清单哈希并执行整库链接。
-Windows 自有头文件与上游原始生成头文件逐字节相等，非生成文件与根目录逐字节相等；
-生成文件的差异逐项记录。打包时 cl `/W4 /WX /std:c++20` 检查全部公共头文件，
+仓库根目录（根目录对应目标也必须不存在），增加平台时不覆盖已有发布目录；更新共用头文件时先在新暂存根验证，再整体替换发布布局。
+平台复验核对共用头文件清单、配置绑定哈希和平台文件哈希，并执行整库链接；原始头文件
+差异在打包时审查并记入清单。
+Windows 包的 shared_headers 为 include，仅发布静态库与平台清单，不包含自有 include。
+非生成头文件与原始构建逐字节相等，生成文件按已审查规则合并，差异逐项记录。打包时 cl `/W4 /WX /std:c++20` 检查全部公共头文件，
 clang-cl `/E /clang:-dM /clang:--target=x86_64-pc-windows-msvc` 比较全部宏。
 
 ```powershell

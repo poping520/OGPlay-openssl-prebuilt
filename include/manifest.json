@@ -141,8 +141,8 @@
     },
     {
       "path": "openssl/configuration.h",
-      "size": 5861,
-      "sha256": "8d17095d5f8a18169472a887b7f259a03f37c6fc56af11d1a368c541a2cf4561"
+      "size": 6181,
+      "sha256": "98a1d4dff494b44822e1b116fa8c51756acd005a707c58aea44b28129e518392"
     },
     {
       "path": "openssl/conftypes.h",
