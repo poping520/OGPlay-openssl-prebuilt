@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "openssl_version": "3.5.9",
+  "source_sha256": "603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a",
+  "platform": "macos",
+  "target_cpu": "x64",
+  "configuration": "release",
+  "configure_args": [
+    "darwin64-x86_64-cc",
+    "no-shared",
+    "no-module",
+    "no-dso",
+    "no-engine",
+    "no-autoload-config",
+    "no-quic",
+    "no-docs",
+    "no-ssl3",
+    "--prefix=/ogplay-openssl",
+    "--openssldir=/ogplay-openssl/ssl",
+    "-O3",
+    "-fvisibility=hidden",
+    "-g0",
+    "-fPIC",
+    "--target=x86_64-apple-macos13.3"
+  ],
+  "consumer_defines": [],
+  "link_order": [
+    "lib/libssl.a",
+    "lib/libcrypto.a"
+  ],
+  "system_frameworks": [],
+  "system_libraries": [],
+  "consumer_link_options": [],
+  "shared_headers": "include",
+  "shared_licenses": "licenses",
+  "minimum_macos": "13.3",
+  "verification": {
+    "status": "通过",
+    "archive_members": {
+      "lib/libssl.a": 51,
+      "lib/libcrypto.a": 1020
+    },
+    "architecture": "逐对象通过",
+    "minimum_system": "逐对象 LC_BUILD_VERSION 通过",
+    "visibility": "nm -m: private external",
+    "debug_sections": "无",
+    "local_paths": "无",
+    "required_symbols": [
+      "TLS_client_method",
+      "TLS_server_method",
+      "SSL_CTX_new",
+      "SSL_new",
+      "SSL_ctrl",
+      "BIO_new_bio_pair",
+      "BIO_s_mem",
+      "SSL_get0_peer_certificate",
+      "SSL_get1_session",
+      "X509_STORE_CTX_new",
+      "EVP_PKEY_Q_keygen"
+    ],
+    "dynamic_loader_references": "无 dlopen/dlsym/dlclose 等引用",
+    "configured_features": "禁用项及旧 TLS 协议宏检查通过",
+    "disabled_symbols": "QUIC 协议实现、ENGINE、DSO 平台加载后端无定义",
+    "upstream_boundary": "no-quic 保留第三方 QUIC TLS API 与兼容入口；no-dso 保留 DSO 空后端入口"
+  },
+  "whole_archive_link": {
+    "status": "通过",
+    "mode": "force_load",
+    "explicit_system_libraries": [],
+    "dynamic_dependencies": [
+      "/usr/lib/libc++.1.dylib (compatibility version 1.0.0, current version 2000.67.0)",
+      "/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)"
+    ]
+  },
+  "files": [
+    {
+      "path": "lib/libcrypto.a",
+      "size": 8999968,
+      "sha256": "b508ac7313d74e3bb5bdc889daf8b7f5f9bdc5967ed7a87f683a405d6f80f07c"
+    },
+    {
+      "path": "lib/libssl.a",
+      "size": 1034032,
+      "sha256": "1c2d29a439f8c211e5829cb138bca536f2eafcad7207cd983d1379a5ea431539"
+    }
+  ],
+  "header_configuration": {
+    "status": "通过",
+    "method": "目标编译器 -dM：与原始生成配置的全部宏逐项相等"
+  }
+}

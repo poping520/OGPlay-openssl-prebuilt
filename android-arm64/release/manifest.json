@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "openssl_version": "3.5.9",
+  "source_sha256": "603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a",
+  "platform": "android",
+  "target_cpu": "arm64",
+  "configuration": "release",
+  "configure_args": [
+    "android-arm64",
+    "no-shared",
+    "no-module",
+    "no-dso",
+    "no-engine",
+    "no-autoload-config",
+    "no-quic",
+    "no-docs",
+    "no-ssl3",
+    "--prefix=/ogplay-openssl",
+    "--openssldir=/ogplay-openssl/ssl",
+    "-O3",
+    "-fvisibility=hidden",
+    "-g0",
+    "-fPIC",
+    "-D__ANDROID_API__=23"
+  ],
+  "consumer_defines": [],
+  "link_order": [
+    "lib/libssl.a",
+    "lib/libcrypto.a"
+  ],
+  "system_frameworks": [],
+  "system_libraries": [],
+  "consumer_link_options": [],
+  "shared_headers": "include",
+  "shared_licenses": "licenses",
+  "minimum_android_api": 23,
+  "android_abi": "arm64-v8a",
+  "ndk_version": "30.0.16248370",
+  "ndk": "<NDK>",
+  "verification": {
+    "status": "通过",
+    "archive_members": {
+      "lib/libssl.a": 51,
+      "lib/libcrypto.a": 1012
+    },
+    "architecture": "逐对象通过",
+    "minimum_system": "API 23 工具链及链接产物标记通过",
+    "visibility": "llvm-readelf -sW: HIDDEN",
+    "debug_sections": "无",
+    "local_paths": "无",
+    "required_symbols": [
+      "TLS_client_method",
+      "TLS_server_method",
+      "SSL_CTX_new",
+      "SSL_new",
+      "SSL_ctrl",
+      "BIO_new_bio_pair",
+      "BIO_s_mem",
+      "SSL_get0_peer_certificate",
+      "SSL_get1_session",
+      "X509_STORE_CTX_new",
+      "EVP_PKEY_Q_keygen"
+    ],
+    "dynamic_loader_references": "无 dlopen/dlsym/dlclose 等引用",
+    "configured_features": "禁用项及旧 TLS 协议宏检查通过",
+    "disabled_symbols": "QUIC 协议实现、ENGINE、DSO 平台加载后端无定义",
+    "upstream_boundary": "no-quic 保留第三方 QUIC TLS API 与兼容入口；no-dso 保留 DSO 空后端入口"
+  },
+  "whole_archive_link": {
+    "status": "通过",
+    "mode": "--whole-archive",
+    "explicit_system_libraries": [],
+    "dynamic_dependencies": [
+      "libm.so",
+      "libdl.so",
+      "libc.so"
+    ]
+  },
+  "files": [
+    {
+      "path": "lib/libcrypto.a",
+      "size": 11362276,
+      "sha256": "ddd62b4d41681ee65f41c1c8a1be4ad362cdb1e6cbbf093477edfe6e502c6bbc"
+    },
+    {
+      "path": "lib/libssl.a",
+      "size": 1403388,
+      "sha256": "26135d89bfb6ac7d20d30de05018c92935ea485c574af1a76259de0931d277f6"
+    }
+  ],
+  "header_configuration": {
+    "status": "通过",
+    "method": "目标编译器 -dM：与原始生成配置的全部宏逐项相等"
+  }
+}

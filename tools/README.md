@@ -1,0 +1,112 @@
+# OpenSSL SDK 维护工具
+
+需要 Python 3.12+、系统 Perl、make、curl 和 Apple Command Line Tools。
+Android 使用 `~/Library/Android/sdk/ndk/30.0.16248370`，可用 `--android-sdk`
+更换 SDK 根目录。源码固定版本与哈希写在 `build_openssl.py`，不依赖环境变量选择版本。
+
+## 构建和源码核对
+
+```sh
+python3 tools/build_openssl.py all --platform macos --cpu arm64
+python3 tools/build_openssl.py all --platform macos --cpu x64
+python3 tools/build_openssl.py all --platform android --cpu arm64
+python3 tools/build_openssl.py print-config --platform android --cpu arm64
+```
+
+也可分别执行 `sync / configure / build / verify`。`--jobs` 控制 make 并发数；
+默认源码为 `openssl/`、输出为 `.local/<platform>-<cpu>/`，可用 `--source`、
+`--output` 更换。依次配置三个目标，共用只读上游源码；各目标独立进行目录外构建。
+已有源码与固定 tarball 的任一原始文件不一致时失败；压缩包哈希不符时也失败。
+存在 gpg 时下载 `.asc` 和官网公钥，在临时密钥环内校验官方主密钥签名，
+无 gpg 时明确记录跳过，结果在 `.local/source-verification.json`。
+
+`build` 只执行 `make build_libs`，SDK 副本位于输出目录 `sdk/`。公开头文件由
+原始 `include/openssl/*.h` 加 configdata 声明的生成头文件组成；不复制 `.h.in`
+或内部头文件。上游汇编的全局符号在 SDK 副本上统一设为隐藏。
+
+macOS 编译和汇编均由 `--target=<arch>-apple-macos13.3` 固定最低版本，x64 在
+Apple Silicon 上直接交叉编译。Android 使用 NDK r30 的 android-arm64 目标和
+`-D__ANDROID_API__=23`。清单用 `<NDK>` 表示 NDK 根目录，不保存本机目录。
+
+`verify` 解析每个归档对象：macOS 检查 CPU、每个对象的 LC_BUILD_VERSION
+和 DWARF 段，再用 `nm -m` 验证全部已定义外部符号是 private external；
+Android 逐对象检查 AArch64 ELF，再以 `llvm-readelf -sW/-SW` 检查 HIDDEN 和调试段。
+同时扫描本机绝对路径、关键 API、禁用实现和动态加载函数引用。
+随后使用 `force_load` 或 `--whole-archive` 链接全部对象；Android 另外读取
+链接产物的 `.note.android.ident`，确认 API 23。结果及实际动态依赖写入
+`ogplay-openssl-manifest.json`。
+
+## 暂存和发布
+
+```sh
+python3 tools/package_openssl_sdk.py package-headers
+python3 tools/package_openssl_sdk.py package-licenses
+python3 tools/package_openssl_sdk.py package --build .local/macos-arm64
+python3 tools/package_openssl_sdk.py package --build .local/macos-x64
+python3 tools/package_openssl_sdk.py package --build .local/android-arm64
+```
+
+默认暂存根目录为 `.local/openssl-sdk`。所有生成目标必须不存在，采用临时目录
+完成后改名，防止覆盖已有发布物。`--destination` 更换暂存根，`--headers`、
+`--licenses` 可指定共享目录目标。
+
+`package-headers` 默认比较三个构建结果，也可重复传入 `--build` 指定目标。
+只有 `configuration.h` 中的 `OPENSSL_SYS_MACOSX` 和 `RC4_INT` 差异允许合并，
+合并后在同一个文件里用编译器内建平台宏区分，不增加配置分发头文件，不修改上游源码。
+其余头文件必须逐字节一致，否则失败。每个目标都会用对应编译器的 `-dM` 输出证明
+合并配置与原始配置的全部预处理宏相等。平台打包再次核对共用头文件并记录等价结果。
+
+首次发布先验证暂存包，再将 `include/`、`licenses/` 和三个平台目录整体移到
+仓库根目录。更新时使用新的暂存根目录，不覆盖已存在的包。
+
+```sh
+python3 tools/package_openssl_sdk.py verify --sdk macos-arm64/release
+python3 tools/package_openssl_sdk.py verify --sdk macos-x64/release
+python3 tools/package_openssl_sdk.py verify --sdk android-arm64/release
+python3 tools/package_openssl_sdk.py verify-headers
+python3 tools/package_openssl_sdk.py verify-licenses
+python3 tools/build_openssl.py --self-test
+python3 tools/package_openssl_sdk.py --self-test
+```
+
+平台复验会验证文件集合、大小和哈希、头文件、许可证、对象属性，并重新执行整库链接。
+清单的 `shared_headers` 为空字符串时表示本平台 release/include，`include` 表示根目录
+共用头文件。本次实际采用后者，许可证共用根目录 licenses。
+
+## 离线消费冒烟
+
+```sh
+python3 tools/smoke_openssl_sdk.py --sdk macos-arm64/release
+python3 tools/smoke_openssl_sdk.py --sdk macos-x64/release
+python3 tools/smoke_openssl_sdk.py --sdk android-arm64/release --serial <设备序列号>
+```
+
+冒烟只使用包内公共头文件、静态库和清单消费参数；无网络访问。
+macOS arm64 原生运行，x64 先检查 Rosetta，缺少时完成链接后明确报告跳过运行。
+Android 检查设备 ABI/API，在 `/data/local/tmp/ogplay-openssl-<随机值>` 运行，
+无论成败都删除临时目录；多设备必须使用 `--serial`。
+
+程序运行时通过 EVP_PKEY_Q_keygen 创建 RSA 密钥和自签证书，以 BIO pair 连接同进程
+客户端/服务端，核对 TLS 1.3、TLS 1.2 AES-GCM、TLS 1.2 ChaCha20、SECLEVEL=0 的
+TLS 1.0 握手、协商版本、套件和双向数据。每个连接都验证 SNI。
+客户端使用 SSL_VERIFY_NONE 完成握手，随后将对端链导出 DER，重新解析后用独立
+X509_STORE 验证信任和不信任两种结果及主机名。TLS 1.3 和 TLS 1.2 均检查第二次连接
+客户端与服务端 SSL_session_reused。
+
+配置读取检查覆盖 OpenSSL 的 stdio BIO 文件入口：消费程序提供 fopen/fopen64
+探针，设置有意无效的 OPENSSL_CONF，将 OPENSSL_init_ssl(0, nullptr) 作为首次
+OpenSSL 调用，要求初始化期间文件打开次数为零且无配置错误；随后用 BIO_new_file
+证实探针确实被链接调用，并要求后续 TLS 运行期间也没有文件打开。
+探针通过 open + fdopen 转发，不需要 dlsym、外部追踪器或 Android root。
+此检查针对默认初始化的自动读取，不承诺禁止调用方主动调用配置加载 API。
+
+macOS arm64 还需在与打包相同的 Configure 配置下执行完整上游测试：
+
+```sh
+cd .local/macos-arm64
+make -j12 test > ../macos-arm64-make-test.log 2>&1
+```
+
+这是上游测试构建，会在忽略的构建目录生成测试程序及 openssl 命令行程序，均不打包。
+测试日志保留在 `.local/`。有些上游测试会因 macOS 或禁用配置自动跳过，应保留上游
+实际统计，不把跳过记成执行通过。
