@@ -25,7 +25,7 @@ OPTIONS = ['no-shared', 'no-module', 'no-dso', 'no-engine', 'no-autoload-config'
            'no-quic', 'no-docs', 'no-ssl3']
 LIBS = ['lib/libssl.a', 'lib/libcrypto.a']
 TARGETS = {('macos', 'arm64'): 'darwin64-arm64-cc', ('macos', 'x64'): 'darwin64-x86_64-cc',
-           ('android', 'arm64'): 'android-arm64'}
+           ('android', 'arm64'): 'android-arm64', ('windows', 'x64'): 'VC-WIN64A'}
 KEYS = ['TLS_client_method', 'TLS_server_method', 'SSL_CTX_new', 'SSL_new', 'SSL_ctrl',
         'BIO_new_bio_pair', 'BIO_s_mem', 'SSL_get0_peer_certificate', 'SSL_get1_session',
         'X509_STORE_CTX_new', 'EVP_PKEY_Q_keygen']
@@ -42,7 +42,7 @@ def record(p, root):
     return dict(path=p.relative_to(root).as_posix(), size=p.stat().st_size, sha256=digest(p))
 
 def write_json(p, obj):
-    p.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    p.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
 
 def ndk(sdk):
     p = Path(sdk).expanduser().resolve() / 'ndk' / NDK_VERSION
@@ -53,6 +53,9 @@ def ndk(sdk):
 def config(platform, cpu, sdk=DEFAULT_ANDROID_SDK):
     if (platform, cpu) not in TARGETS:
         raise RuntimeError(f'暂不支持 {platform}-{cpu}')
+    if platform == 'windows':
+        from windows_openssl import configure_args
+        return configure_args()
     args = [TARGETS[platform, cpu], *OPTIONS, '--prefix=/ogplay-openssl', '--openssldir=/ogplay-openssl/ssl',
             '-O3', '-fvisibility=hidden', '-g0', '-fPIC']
     if platform == 'macos':
@@ -67,6 +70,9 @@ def compiler(platform, cpu, sdk):
     return [str(ndk(sdk) / 'bin/aarch64-linux-android23-clang++'), '-static-libstdc++']
 
 def environment(platform, sdk):
+    if platform == 'windows':
+        from windows_openssl import tools
+        return tools().env
     env = os.environ.copy()
     # 不允许宿主环境静默改变构建参数。
     for k in ['CFLAGS', 'CPPFLAGS', 'CXXFLAGS', 'LDFLAGS', 'CC', 'CXX', 'AR', 'RANLIB', 'CROSS_COMPILE', 'MACOSX_DEPLOYMENT_TARGET']:
@@ -119,6 +125,9 @@ def sync(source):
     write_json(LOCAL / 'source-verification.json', dict(openssl_version=VERSION, source_sha256=SHA256, signature=signature))
 
 def configure(source, output, platform, cpu, sdk):
+    if platform == 'windows':
+        from windows_openssl import configure_windows
+        return configure_windows(source, output)
     sync(source)
     output.mkdir(parents=True, exist_ok=True)
     args = config(platform, cpu, sdk)
@@ -131,6 +140,9 @@ def configure(source, output, platform, cpu, sdk):
     write_json(existing, expected)
 
 def build(source, output, platform, cpu, sdk, jobs):
+    if platform == 'windows':
+        from windows_openssl import build_windows
+        return build_windows(source, output)
     expected = dict(openssl_version=VERSION, source_sha256=SHA256, platform=platform, target_cpu=cpu, configure_args=config(platform, cpu, sdk))
     if json.loads((output / 'build-config.json').read_text()) != expected:
         raise RuntimeError('构建配置不符')
@@ -169,19 +181,26 @@ def hide_symbols(archive, platform, sdk):
             run([binary / 'llvm-objcopy', f'--set-symbols-visibility={listing}=hidden', archive])
 
 
-def archive_members(path):
+def archive_members(path, coff=False):
     data = path.read_bytes()
     if not data.startswith(b'!<arch>\n'):
         raise RuntimeError('不是静态归档')
     offset = 8
+    longnames = b''
     while offset < len(data):
         h = data[offset:offset+60]
         if len(h) != 60 or h[58:60] != b'`\n':
             raise RuntimeError('静态归档损坏')
         size = int(h[48:58]); name = h[:16].decode().strip(); body = data[offset+60:offset+60+size]
+        if coff and (size < 0 or len(body) != size):
+            raise RuntimeError('COFF 归档成员长度损坏')
+        if coff and name == '//':
+            longnames = body
+        elif coff and name.startswith('/') and name[1:].isdigit():
+            name = longnames[int(name[1:]):].split(b'\0', 1)[0].split(b'/\n', 1)[0].decode()
         if name.startswith('#1/'):
             length = int(name[3:]); name = body[:length].rstrip(b'\0').decode(); body = body[length:]
-        if body.startswith((b'\xcf\xfa\xed\xfe', b'\x7fELF')):
+        if body.startswith((b'\xcf\xfa\xed\xfe', b'\x7fELF')) or (coff and body.startswith(b'\x64\x86')):
             yield name, body
         elif name not in ('/', '//', '__.SYMDEF', '__.SYMDEF SORTED'):
             raise RuntimeError(f'未知归档成员：{name}')
@@ -189,6 +208,9 @@ def archive_members(path):
 
 
 def verify_archives(root, platform, cpu, sdk, headers_root=None):
+    if platform == 'windows':
+        from windows_openssl import verify_windows_archives
+        return verify_windows_archives(root, headers_root)
     counts = {}
     symbols = set()
     undefined = set()
@@ -270,6 +292,9 @@ def verify_archives(root, platform, cpu, sdk, headers_root=None):
 
 def link(root, manifest, sdk, source, executable, whole=False):
     platform = manifest['platform']; cpu = manifest['target_cpu']
+    if platform == 'windows':
+        from windows_openssl import link_windows
+        return link_windows(root, manifest, source, executable, whole)
     inc = root.parents[1] / manifest['shared_headers'] if manifest['shared_headers'] else root / 'include'
     args = compiler(platform, cpu, sdk) + ['-std=c++20', '-g0', '-I', inc, source, '-o', executable]
     args += ['-D' + d for d in manifest['consumer_defines']]
@@ -291,10 +316,17 @@ def fields(platform, cpu, sdk):
              target_cpu=cpu, configuration='release', configure_args=config(platform, cpu, sdk),
              consumer_defines=[], link_order=LIBS, system_frameworks=[], system_libraries=[],
              consumer_link_options=[], shared_headers='', shared_licenses='licenses')
+    if platform == 'windows':
+        from windows_openssl import windows_fields
+        m.update(windows_fields())
+        return m
     m.update(dict(minimum_macos='13.3') if platform == 'macos' else dict(minimum_android_api=23, android_abi='arm64-v8a', ndk_version=NDK_VERSION, ndk='<NDK>'))
     return m
 
 def whole_link(root, m, sdk):
+    if m['platform'] == 'windows':
+        from windows_openssl import whole_windows
+        return whole_windows(root, m)
     LOCAL.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=LOCAL) as tmp:
         src = Path(tmp) / 'main.cpp'; exe = Path(tmp) / 'whole'
@@ -314,38 +346,50 @@ def whole_link(root, m, sdk):
 def verify(output, platform, cpu, sdk):
     root = output / 'sdk'
     m = fields(platform, cpu, sdk)
+    if platform == 'windows':
+        from windows_openssl import discover_libraries, tools
+        m['system_libraries'], m['system_library_probe'] = discover_libraries(root, m)
+        m['toolchain'] = tools().metadata()
+        m['build_configuration'] = json.loads((output / 'windows-build-evidence.json').read_text(encoding='utf-8'))
     m['verification'] = verify_archives(root, platform, cpu, sdk)
     m['whole_archive_link'] = whole_link(root, m, sdk)
-    m['files'] = [record(root / p, root) for p in LIBS]
+    m['files'] = [record(root / p, root) for p in m['link_order']]
     write_json(output / 'ogplay-openssl-manifest.json', m)
     print('构建验证通过：', platform, cpu)
 
 def self_test():
     assert 'no-tls1' not in OPTIONS and 'no-tls1_1' not in OPTIONS
-    assert len(TARGETS) == 3 and 'no-autoload-config' in OPTIONS
+    assert len(TARGETS) == 4 and 'no-autoload-config' in OPTIONS
     assert config('macos', 'x64')[-1] == '--target=x86_64-apple-macos13.3'
     with tempfile.TemporaryDirectory() as tmp:
         p = Path(tmp) / 'x'; p.write_bytes(b'abc')
         assert digest(p) == 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
         p.write_bytes(b'!<arch>\n')
         assert list(archive_members(p)) == []
+    from windows_openssl import self_test as windows_self_test
+    windows_self_test()
     print('构建工具自测通过')
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('command', nargs='?', choices=['sync', 'configure', 'build', 'verify', 'all', 'print-config'])
     p.add_argument('--self-test', action='store_true')
-    p.add_argument('--platform', choices=['macos', 'android'], default='macos')
+    p.add_argument('--platform', choices=['macos', 'android', 'windows'], default='macos')
     p.add_argument('--cpu', choices=['arm64', 'x64'], default='arm64')
     p.add_argument('--jobs', type=int, default=min(os.cpu_count() or 4, 12))
     p.add_argument('--source', type=Path, default=ROOT / 'openssl')
     p.add_argument('--output', type=Path)
     p.add_argument('--android-sdk', type=Path, default=DEFAULT_ANDROID_SDK)
+    from windows_openssl import add_arguments, set_options
+    add_arguments(p)
     a = p.parse_args()
+    set_options(a)
     if a.self_test:
         self_test(); return
     if not a.command or a.jobs < 1:
         p.error('需要子命令且 --jobs 必须为正数')
+    if (a.platform, a.cpu) not in TARGETS:
+        p.error('不支持的平台与 CPU 组合')
     output = (a.output or LOCAL / f'{a.platform}-{a.cpu}').resolve(); source = a.source.resolve()
     if a.command == 'print-config':
         print(json.dumps(fields(a.platform, a.cpu, a.android_sdk), ensure_ascii=False, indent=2))

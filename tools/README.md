@@ -1,6 +1,7 @@
 # OpenSSL SDK 维护工具
 
-需要 Python 3.12+、系统 Perl、make、curl 和 Apple Command Line Tools。
+macOS/Android 需要 Python 3.12+、系统 Perl、make、curl 和 Apple Command Line Tools。
+Windows 原生工具及命令见文末。
 Android 使用 `~/Library/Android/sdk/ndk/30.0.16248370`，可用 `--android-sdk`
 更换 SDK 根目录。源码固定版本与哈希写在 `build_openssl.py`，不依赖环境变量选择版本。
 
@@ -71,7 +72,7 @@ python3 tools/package_openssl_sdk.py --self-test
 
 平台复验会验证文件集合、大小和哈希、头文件、许可证、对象属性，并重新执行整库链接。
 清单的 `shared_headers` 为空字符串时表示本平台 release/include，`include` 表示根目录
-共用头文件。本次实际采用后者，许可证共用根目录 licenses。
+共用头文件。macOS/Android 采用后者，Windows 使用前者；许可证均共用根目录 licenses。
 
 ## 离线消费冒烟
 
@@ -110,3 +111,78 @@ make -j12 test > ../macos-arm64-make-test.log 2>&1
 这是上游测试构建，会在忽略的构建目录生成测试程序及 openssl 命令行程序，均不打包。
 测试日志保留在 `.local/`。有些上游测试会因 macOS 或禁用配置自动跳过，应保留上游
 实际统计，不把跳过记成执行通过。
+
+## Windows 原生构建、打包与验证
+
+需要 VS 2026 C++ 桌面工具及 Windows SDK、Strawberry Perl、官方 NASM、Python 3.12+、
+curl、LLVM（llvm-readobj、llvm-nm、llvm-objcopy、clang-cl）。缺少必需工具即停止，
+脚本不自动安装。用 vswhere 选择最新 VS，导入该实例的 x64 开发环境；版本写入 manifest。
+本次使用 nmake，不使用 jom；`--jobs` 不改变 nmake 的串行执行。
+
+在 PowerShell 中，将下例的占位目录替换为本机实际目录：
+
+```powershell
+$env:SKIA_LLVM = '<LLVM根目录>'
+$perl = '<Strawberry Perl根目录>/perl/bin/perl.exe'
+python tools/build_openssl.py all --platform windows --cpu x64 --perl $perl
+python tools/build_openssl.py print-config --platform windows --cpu x64
+```
+
+也可分别执行 `sync / configure / build / verify`。默认构建目录 `.local/windows-x64/`，
+SDK 副本 `.local/windows-x64/sdk/`；`--llvm` 可覆盖 SKIA_LLVM。
+上游 VC-WIN64A 的 `/MT /Zl` 由最后生效的 Configure CFLAGS `/MD` 覆盖，
+编译探针确认 `_DLL`。SDK 副本去除调试段，原始库仍保留，便于同配置上游测试。
+逐对象以 COFF 解析及 llvm-readobj 双重检查 0x8664、CRT 默认库、无导出、无调试段及
+PDB 引用，再扫描本机路径、关键符号、禁用对象和动态加载引用。
+Configure 变量还使用 `/experimental:deterministic /pathmap:<SOURCE>=openssl` 中性化
+内联头文件的 __FILE__；SDK 内 info/cversion 的 compiler_flags 诊断字符串等长替换
+路径占位符并去掉已剥离的 /Zi /Fd PDB 元数据。原始构建产物不改。
+消费链接必须保留清单 `/OPT:NOICF`，本机实测去调试库启用 ICF 会导致 RSA 失败。
+DSO 后端空对象不得有任何外部定义或引用；系统兼容探测的 LoadLibraryA/GetProcAddress
+仅允许已审查的 cryptlib/bio_addr 对象，结果逐项记入清单。
+系统库先用候选全集整库链接，再逐项移除并重链，根据未解析符号记录实际所需项。
+
+Windows 不参与 `package-headers` 的三平台共用头文件合并。暂存时把已有根目录
+`include/`、`licenses/` 原样复制到新的暂存根，仅作为对照和共用许可证；不重新生成。
+
+```powershell
+New-Item -ItemType Directory .local/openssl-sdk
+Copy-Item -Recurse include .local/openssl-sdk/include
+Copy-Item -Recurse licenses .local/openssl-sdk/licenses
+python tools/package_openssl_sdk.py package --platform windows --cpu x64 --build .local/windows-x64 --perl $perl
+python tools/package_openssl_sdk.py verify --platform windows --cpu x64 --sdk .local/openssl-sdk/windows-x64/release --perl $perl
+python tools/smoke_openssl_sdk.py --platform windows --cpu x64 --sdk .local/openssl-sdk/windows-x64/release --compiler both --perl $perl
+```
+
+目标必须不存在，临时目录完成后改名。验证通过后，将暂存的 `windows-x64/` 整体移至
+仓库根目录（根目录对应目标也必须不存在），已有三个平台及 include/licenses 不移动、不覆盖。
+平台复验同时重新比较头文件差异、核对清单哈希并执行整库链接。
+Windows 自有头文件与上游原始生成头文件逐字节相等，非生成文件与根目录逐字节相等；
+生成文件的差异逐项记录。打包时 cl `/W4 /WX /std:c++20` 检查全部公共头文件，
+clang-cl `/E /clang:-dM /clang:--target=x86_64-pc-windows-msvc` 比较全部宏。
+
+```powershell
+python tools/package_openssl_sdk.py verify-headers
+python tools/package_openssl_sdk.py verify-licenses
+python tools/build_openssl.py --self-test
+python tools/package_openssl_sdk.py --self-test
+python tools/package_openssl_sdk.py verify --platform windows --cpu x64 --sdk windows-x64/release --perl $perl
+python tools/smoke_openssl_sdk.py --platform windows --cpu x64 --sdk windows-x64/release --compiler msvc --perl $perl
+python tools/smoke_openssl_sdk.py --platform windows --cpu x64 --sdk windows-x64/release --compiler clang-cl --perl $perl
+```
+
+冒烟只使用 SDK 头文件、静态库与清单中的消费参数，用 cl 和 clang-cl 各自编译运行，
+两者均为 `/std:c++20 /MD /EHsc`。Windows 使用有效配置的可观测副作用与正向自证，
+无需拦截 /MD 的 `__imp_fopen`；TLS、SNI、DER、延后验证和会话复用沿用同一 C++ 用例。
+默认 `--compiler both` 执行两套；不传平台参数时继续从清单识别目标。
+
+同配置上游测试需在脚本所选 VS 的 x64 开发环境中运行，Perl、NASM 在 PATH 中：
+
+```powershell
+Push-Location .local/windows-x64
+nmake test > ../windows-x64-make-test.log 2>&1
+Pop-Location
+```
+
+完整日志留在 `.local/windows-x64-make-test.log`。仅将原始上游通过/失败/跳过统计写入
+结果，不把跳过算作执行通过。测试构建的命令行程序、测试程序与 PDB 均不打包。

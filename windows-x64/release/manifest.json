@@ -1,0 +1,1671 @@
+{
+  "schema_version": 1,
+  "openssl_version": "3.5.9",
+  "source_sha256": "603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a",
+  "platform": "windows",
+  "target_cpu": "x64",
+  "configuration": "release",
+  "configure_args": [
+    "VC-WIN64A",
+    "no-shared",
+    "no-module",
+    "no-dso",
+    "no-engine",
+    "no-autoload-config",
+    "no-quic",
+    "no-docs",
+    "no-ssl3",
+    "CFLAGS=/O2 /MD /W3 /wd4090 /nologo /experimental:deterministic /pathmap:<SOURCE>=openssl",
+    "ASFLAGS=",
+    "LDFLAGS=/nologo /opt:ref"
+  ],
+  "consumer_defines": [],
+  "link_order": [
+    "lib/libssl.lib",
+    "lib/libcrypto.lib"
+  ],
+  "system_frameworks": [],
+  "system_libraries": [
+    "ws2_32.lib",
+    "crypt32.lib",
+    "advapi32.lib",
+    "user32.lib"
+  ],
+  "consumer_link_options": [
+    "/OPT:NOICF"
+  ],
+  "shared_headers": "",
+  "shared_licenses": "licenses",
+  "crt": "MSVC /MD",
+  "openssldir": "C:/Program Files/Common Files/SSL",
+  "openssldir_policy": "保留上游 Windows 默认受管理员权限保护的目录；不提供配置或 CA",
+  "system_library_probe": {
+    "method": "候选集整库链接成功，再逐项移除并重链",
+    "required_library_unresolved_symbols": {
+      "ws2_32.lib": [
+        "__imp_WSACleanup",
+        "__imp_WSAGetLastError",
+        "__imp_WSASetLastError",
+        "__imp_WSAStartup",
+        "__imp_accept",
+        "__imp_bind",
+        "__imp_closesocket",
+        "__imp_connect",
+        "__imp_gethostbyaddr",
+        "__imp_gethostbyname",
+        "__imp_getpeername",
+        "__imp_getservbyname",
+        "__imp_getservbyport",
+        "__imp_getsockname",
+        "__imp_getsockopt",
+        "__imp_htonl",
+        "__imp_htons",
+        "__imp_inet_addr",
+        "__imp_inet_ntoa",
+        "__imp_ioctlsocket",
+        "__imp_listen",
+        "__imp_ntohs",
+        "__imp_recv",
+        "__imp_recvfrom",
+        "__imp_select",
+        "__imp_send",
+        "__imp_sendto",
+        "__imp_setsockopt",
+        "__imp_shutdown",
+        "__imp_socket"
+      ],
+      "crypt32.lib": [
+        "__imp_CertCloseStore",
+        "__imp_CertFindCertificateInStore",
+        "__imp_CertFreeCertificateContext",
+        "__imp_CertOpenSystemStoreW"
+      ],
+      "advapi32.lib": [
+        "__imp_CryptAcquireContextW",
+        "__imp_CryptGenRandom",
+        "__imp_CryptReleaseContext",
+        "__imp_DeregisterEventSource",
+        "__imp_RegisterEventSourceW",
+        "__imp_ReportEventW"
+      ],
+      "user32.lib": [
+        "__imp_GetProcessWindowStation",
+        "__imp_GetUserObjectInformationW",
+        "__imp_MessageBoxW"
+      ]
+    }
+  },
+  "toolchain": {
+    "python_version": "3.12.10",
+    "visual_studio": "18.8.12023.21",
+    "msvc_toolset": "14.51.36231",
+    "compiler_version": "19.51.36252",
+    "windows_sdk": "10.0.28000.0",
+    "strawberry_perl": "5.42.3.1",
+    "perl_version": "5.42.3",
+    "perl_arch": "MSWin32-x64-multi-thread",
+    "nasm_version": "NASM version 3.01 compiled on Oct 10 2025",
+    "llvm_version": "clang version 23.1.5 (https://github.com/llvm/llvm-project 392dfff97d29b59d77e5cac6d4b6ef2585fe7117)\nTarget: x86_64-pc-windows-msvc\nThread model: posix\nInstalledDir: <LLVM>/bin\nBuild config: +alloc:rpmalloc",
+    "make": "nmake",
+    "make_version": "14.51.36252.0",
+    "paths": {
+      "compiler": "<MSVC>/bin/Hostx64/x64/cl.exe",
+      "windows_sdk": "<WindowsSDK>",
+      "perl": "<Perl>/perl/bin/perl.exe",
+      "nasm": "<NASM>/nasm.exe",
+      "llvm": "<LLVM>"
+    }
+  },
+  "build_configuration": {
+    "target": "VC-WIN64A",
+    "compiler": "cl",
+    "assembler": "nasm",
+    "upstream_no_shared_flags": "/Zi /Fdossl_static.pdb /MT /Zl",
+    "effective_library_cflags": "/Zi /Fdossl_static.pdb /MT /Zl /GF /Gy /O2 /MD /W3 /wd4090 /nologo /experimental:deterministic /pathmap:<SOURCE>=openssl",
+    "dll_macro": "实际 LIB_CFLAGS 编译检查 _DLL 已定义、_DEBUG 未定义，通过",
+    "sdk_postprocess": "llvm-objcopy --strip-debug；仅处理 SDK 副本",
+    "openssldir": "C:/Program Files/Common Files/SSL",
+    "sdk_compiler_metadata_paths": {
+      "lib/libssl.lib": 0,
+      "lib/libcrypto.lib": 2
+    },
+    "metadata_sanitization": "仅 SDK 的 compiler_flags 字符串：/pathmap 本机源码路径改为 <SOURCE>，删除已剥离的 /Zi /Fd PDB 元数据，均等长空格填充；不改源码、指令、重定位或原始库"
+  },
+  "verification": {
+    "status": "通过",
+    "archive_members": {
+      "lib/libssl.lib": 51,
+      "lib/libcrypto.lib": 1021
+    },
+    "architecture": "逐对象 COFF x64 0x8664；llvm-readobj 双重核对",
+    "crt": "逐对象默认库仅允许动态 release CRT 或无默认库（/Zl）",
+    "default_libraries": [],
+    "dynamic_crt_imports": [
+      "__imp_fclose",
+      "__imp_fopen",
+      "__imp_free",
+      "__imp_malloc"
+    ],
+    "exports": "逐对象无 /EXPORT: 指令",
+    "debug_sections": "无 .debug$S/.debug$T 或其他 .debug 段",
+    "local_paths": "无本机路径",
+    "required_symbols": [
+      "TLS_client_method",
+      "TLS_server_method",
+      "SSL_CTX_new",
+      "SSL_new",
+      "SSL_ctrl",
+      "BIO_new_bio_pair",
+      "BIO_s_mem",
+      "SSL_get0_peer_certificate",
+      "SSL_get1_session",
+      "X509_STORE_CTX_new",
+      "EVP_PKEY_Q_keygen"
+    ],
+    "disabled_symbols": "无 QUIC 协议、ENGINE、真实 DSO 后端对象及符号",
+    "dynamic_loader_references": "DSO 后端无动态加载引用；仅保留 Windows 上游系统兼容探测",
+    "empty_dso_backend_objects": [
+      "crypto/dso/libcrypto-lib-dso_dl.obj",
+      "crypto/dso/libcrypto-lib-dso_dlfcn.obj",
+      "crypto/dso/libcrypto-lib-dso_vms.obj",
+      "crypto/dso/libcrypto-lib-dso_win32.obj"
+    ],
+    "windows_system_loader_references": {
+      "crypto/libcrypto-lib-cryptlib.obj": [
+        "__imp_GetProcAddress"
+      ],
+      "crypto/bio/libcrypto-lib-bio_addr.obj": [
+        "__imp_GetProcAddress",
+        "__imp_LoadLibraryA"
+      ]
+    },
+    "upstream_compatibility_objects": [
+      "crypto/libcrypto-lib-quic_vlint.obj",
+      "ssl/quic/libssl-lib-quic_tls.obj",
+      "ssl/quic/libssl-lib-quic_tls_api.obj"
+    ],
+    "upstream_compatibility_entries": [
+      "DSO_METHOD_openssl",
+      "DSO_bind_func",
+      "DSO_convert_filename",
+      "DSO_ctrl",
+      "DSO_dsobyaddr",
+      "DSO_flags",
+      "DSO_free",
+      "DSO_get_filename",
+      "DSO_global_lookup",
+      "DSO_load",
+      "DSO_merge",
+      "DSO_new",
+      "DSO_pathbyaddr",
+      "DSO_set_filename",
+      "DSO_up_ref",
+      "SSL_is_quic",
+      "SSL_set_quic_tls_cbs",
+      "SSL_set_quic_tls_early_data_enabled",
+      "SSL_set_quic_tls_transport_params"
+    ],
+    "configured_features": "禁用项、TLS 1.0/1.1、汇编、winstore 宏检查通过"
+  },
+  "whole_archive_link": {
+    "status": "通过",
+    "mode": "/WHOLEARCHIVE",
+    "explicit_system_libraries": [
+      "ws2_32.lib",
+      "crypt32.lib",
+      "advapi32.lib",
+      "user32.lib"
+    ],
+    "dynamic_dependencies": [
+      "ADVAPI32.dll",
+      "CRYPT32.dll",
+      "KERNEL32.dll",
+      "USER32.dll",
+      "VCRUNTIME140.dll",
+      "WS2_32.dll",
+      "api-ms-win-crt-convert-l1-1-0.dll",
+      "api-ms-win-crt-environment-l1-1-0.dll",
+      "api-ms-win-crt-filesystem-l1-1-0.dll",
+      "api-ms-win-crt-heap-l1-1-0.dll",
+      "api-ms-win-crt-locale-l1-1-0.dll",
+      "api-ms-win-crt-math-l1-1-0.dll",
+      "api-ms-win-crt-runtime-l1-1-0.dll",
+      "api-ms-win-crt-stdio-l1-1-0.dll",
+      "api-ms-win-crt-string-l1-1-0.dll",
+      "api-ms-win-crt-time-l1-1-0.dll",
+      "api-ms-win-crt-utility-l1-1-0.dll"
+    ]
+  },
+  "files": [
+    {
+      "path": "include/manifest.json",
+      "size": 21502,
+      "sha256": "834371a76e96c5d65177220bf09ba7b5250222bfa0922a51b7dc5c52cc2083c8"
+    },
+    {
+      "path": "include/openssl/aes.h",
+      "size": 3311,
+      "sha256": "130e304c466bda5db6de2fdbca3a970905070ab935d702e61c8371334851ea27"
+    },
+    {
+      "path": "include/openssl/asn1.h",
+      "size": 58875,
+      "sha256": "a4d3c911b46ed981ba592a3962ee594f8691603f4d31234585967cc2fa2e815c"
+    },
+    {
+      "path": "include/openssl/asn1err.h",
+      "size": 5169,
+      "sha256": "9d60638b3d0c52170d390fe566c0b96a6381590590cc3dd71339eb85140fe1d6"
+    },
+    {
+      "path": "include/openssl/asn1t.h",
+      "size": 39550,
+      "sha256": "4fd70e006be8415d16357465f390c3108025f64fc0c1dda927e027909e77fe9a"
+    },
+    {
+      "path": "include/openssl/async.h",
+      "size": 3019,
+      "sha256": "708d52ecd7bb5ca83d243ddecb132db0693b0809f65c093eabda549156934030"
+    },
+    {
+      "path": "include/openssl/asyncerr.h",
+      "size": 739,
+      "sha256": "eb6ea0f0389aa7846ea5b8f5b7b8d2a82a7b52e7dbfa105bc137e52be1399a69"
+    },
+    {
+      "path": "include/openssl/bio.h",
+      "size": 42446,
+      "sha256": "90ab8f367a04fcac0b44921ac15fe80ecd51443d378394a45b74884075a69ea1"
+    },
+    {
+      "path": "include/openssl/bioerr.h",
+      "size": 2355,
+      "sha256": "fe1bf57251e4eaab30d2a6aa2048ee93deb1f0f15ef6634f61093b4d405586c6"
+    },
+    {
+      "path": "include/openssl/blowfish.h",
+      "size": 2136,
+      "sha256": "97064924914f71425e48f5d53893abca0f07f329dde7a8b93b581dc9ee2e837a"
+    },
+    {
+      "path": "include/openssl/bn.h",
+      "size": 22309,
+      "sha256": "da179e5d98e8351e3e29f148bd88b42cba84fe60c7927a584f213bf2d09c38ed"
+    },
+    {
+      "path": "include/openssl/bnerr.h",
+      "size": 1329,
+      "sha256": "beeb78746fbcc2c09e1f833f4c2ea72e845e757390aad7dc8699f7787b580204"
+    },
+    {
+      "path": "include/openssl/buffer.h",
+      "size": 1591,
+      "sha256": "c7b9803f89bb492176a1e2738999dad86195ab8048a26e8ec9ef6948b8882e8a"
+    },
+    {
+      "path": "include/openssl/buffererr.h",
+      "size": 587,
+      "sha256": "4dea6e8ec7f09bfbdaa85fa3e75572b95d2ea62a813e7420a04f5f56ee7ccdfd"
+    },
+    {
+      "path": "include/openssl/byteorder.h",
+      "size": 8444,
+      "sha256": "f062018f5fbe9f8459967dffaaa8e27f34596fb0da21fc011d0d556384a0305c"
+    },
+    {
+      "path": "include/openssl/camellia.h",
+      "size": 3266,
+      "sha256": "e03acf0f3406032e5322e4f3368e8e48e5b73e8846955c3bcb3a4f1cb54d2ebc"
+    },
+    {
+      "path": "include/openssl/cast.h",
+      "size": 1880,
+      "sha256": "4fafc375a53d88fe4c709d8ee5fb74dc0fcaf91915837c3c6b4df0d916b07f0a"
+    },
+    {
+      "path": "include/openssl/cmac.h",
+      "size": 1449,
+      "sha256": "048677b08aab6fd862d2b8b15556db8355d2142b93a9431ffba1d75a25912847"
+    },
+    {
+      "path": "include/openssl/cmp.h",
+      "size": 48890,
+      "sha256": "ae4af18e229b3c154cddc8e17cb35cd2477ac105363bed46f371722a35e4ada5"
+    },
+    {
+      "path": "include/openssl/cmp_util.h",
+      "size": 1627,
+      "sha256": "16c51c48c83c930b018ff711553e107f1870f1cedd32d94c06f15709b080c321"
+    },
+    {
+      "path": "include/openssl/cmperr.h",
+      "size": 4821,
+      "sha256": "220d1a903b66e25fa1de92f3ee8b3f5ef27de6dface0a4ea68e683a19e3549a7"
+    },
+    {
+      "path": "include/openssl/cms.h",
+      "size": 31632,
+      "sha256": "22ee46a1d483f3bbfa0901f49a2cdbe83afbfc741736da755886ac2d1f93e144"
+    },
+    {
+      "path": "include/openssl/cmserr.h",
+      "size": 4547,
+      "sha256": "1cfc091ae52fe85c79bccfe1cc2d0e2979afff511e6a91fd04142596a65ac31a"
+    },
+    {
+      "path": "include/openssl/comp.h",
+      "size": 4797,
+      "sha256": "74dd341aa1856c974e009456b3d01e4e83297fe0b155cebc048f76c716ecb536"
+    },
+    {
+      "path": "include/openssl/comperr.h",
+      "size": 1002,
+      "sha256": "03faa7ac9cf7ec99350a55758a685056dae8f75992887e0411c23b0d8c5d83b0"
+    },
+    {
+      "path": "include/openssl/conf.h",
+      "size": 10620,
+      "sha256": "125b184ea82d4e0c001941c78d7cc0d38910c0a07353285468cacbc39fb16a17"
+    },
+    {
+      "path": "include/openssl/conf_api.h",
+      "size": 1328,
+      "sha256": "38dce9e9e0a438fcaf1d173c26e61c821bfd3756e221e3be76cf010580ac52f7"
+    },
+    {
+      "path": "include/openssl/conferr.h",
+      "size": 1697,
+      "sha256": "ea9346e399d5dd1fbcca4f34078e1acb5039333602ecaf72faa04e32cdd55484"
+    },
+    {
+      "path": "include/openssl/configuration.h",
+      "size": 5589,
+      "sha256": "fe3f14a8fe48298fe57d81b4a357e94ccd5adbc6f866571cc8e88fc0a21487fa"
+    },
+    {
+      "path": "include/openssl/conftypes.h",
+      "size": 1176,
+      "sha256": "496997cc0f4c32b840677eeefd3ecb488453254be6e228b8cd34d4a4061a9e28"
+    },
+    {
+      "path": "include/openssl/core.h",
+      "size": 7820,
+      "sha256": "4d4e63e2e01d06530515adbbe3c93601c5f0f5e1a96754d34d3470bccfcbdbc3"
+    },
+    {
+      "path": "include/openssl/core_dispatch.h",
+      "size": 46932,
+      "sha256": "877d786bd366e80baa763d2c6c0b94e1d91c92cb0b6fa26d4004e6b0c3e6dd81"
+    },
+    {
+      "path": "include/openssl/core_names.h",
+      "size": 30089,
+      "sha256": "b2c7a9f273adf46c87c30a08dba691e350b83e88adb7b16619dbb2f7d76eecd6"
+    },
+    {
+      "path": "include/openssl/core_object.h",
+      "size": 1047,
+      "sha256": "e8fa8c62ad1367bd325d59d721214d1a7afd5423205134152f60cc39a8590c8a"
+    },
+    {
+      "path": "include/openssl/crmf.h",
+      "size": 19937,
+      "sha256": "98043292322b73de38a25d88ba7399483298f38a88cf5e1e014031ff2c0617eb"
+    },
+    {
+      "path": "include/openssl/crmferr.h",
+      "size": 1858,
+      "sha256": "9f2ff7a468b5048d543fef0324b39abdea63fa07bc915f62ff42a1937d7258c2"
+    },
+    {
+      "path": "include/openssl/crypto.h",
+      "size": 23721,
+      "sha256": "b00a87985ddba819ad4e1a77ad33a4fa5cacc203f734a358e8deddb217e72eb3"
+    },
+    {
+      "path": "include/openssl/cryptoerr.h",
+      "size": 1986,
+      "sha256": "c457c0591449551657a69ff9727784a79cc1afd899ac733c682c1a41fefdaa19"
+    },
+    {
+      "path": "include/openssl/cryptoerr_legacy.h",
+      "size": 48019,
+      "sha256": "985664cb71a62441b2822028340bb4ad5e3f98d6c74ba4c1bc7c997e188b97d3"
+    },
+    {
+      "path": "include/openssl/ct.h",
+      "size": 22826,
+      "sha256": "3ad433e76b6bfd80b4a71b88b4ef8283fb7982ae1818474be82580d61f73a923"
+    },
+    {
+      "path": "include/openssl/cterr.h",
+      "size": 1241,
+      "sha256": "26d971ab2166ba4473864506dcd933290fa6c321956ef46220eb61fb33a04c89"
+    },
+    {
+      "path": "include/openssl/decoder.h",
+      "size": 4907,
+      "sha256": "72dbf52e4dc4efbfaddbf31ab6f2bec3e9a5c22eed865d057b960a014a4b9ec8"
+    },
+    {
+      "path": "include/openssl/decodererr.h",
+      "size": 740,
+      "sha256": "c6818c667bdf8c37c5423580e0551359c69efc884198d28675db23e9fc70946e"
+    },
+    {
+      "path": "include/openssl/des.h",
+      "size": 7764,
+      "sha256": "420afefcf27f28046912c5f156bc9e93d71a2c8a47bf0f605695a13f391cd5f9"
+    },
+    {
+      "path": "include/openssl/dh.h",
+      "size": 13025,
+      "sha256": "25080c32c48d5a88053c4b83c326e8f024b68249a0ef65d3c45af4f9aab6e0c6"
+    },
+    {
+      "path": "include/openssl/dherr.h",
+      "size": 1702,
+      "sha256": "70f9e260865a9aae4c5f9a72d42d878e4dc216c906709245a8da2cceb79c3a14"
+    },
+    {
+      "path": "include/openssl/dsa.h",
+      "size": 10982,
+      "sha256": "dac47d9779f83eb4e5a4f57c234e6eb25277cea68001384360e16c8859c38338"
+    },
+    {
+      "path": "include/openssl/dsaerr.h",
+      "size": 1164,
+      "sha256": "b8fb8dae664d18298ae4b0c5444378e3f5c5d095256acb50764230159b1a15d6"
+    },
+    {
+      "path": "include/openssl/dtls1.h",
+      "size": 1239,
+      "sha256": "3477022a712ecbb2bfb61b297c57026f1c354d52c638dfb22292183bd68d2e8f"
+    },
+    {
+      "path": "include/openssl/e_os2.h",
+      "size": 8445,
+      "sha256": "d7300e16ec04f764e8fd45ae5288c37ab5af09dd1ea204d17c54c0155c69921c"
+    },
+    {
+      "path": "include/openssl/e_ostime.h",
+      "size": 1147,
+      "sha256": "0528cffa1548778b3ad52d4abb527e5f31590fb1bab4b0f55aad391efd79fd68"
+    },
+    {
+      "path": "include/openssl/ebcdic.h",
+      "size": 1025,
+      "sha256": "f50d3c91cb24772cf3155fe6464d811219b8f7c65ea3d4f974f58c03c3f27ab5"
+    },
+    {
+      "path": "include/openssl/ec.h",
+      "size": 62313,
+      "sha256": "2cc0edb6a18c4c1199bfce6799ca56362a6c27d41dfdfee62177a3d53a8c9a65"
+    },
+    {
+      "path": "include/openssl/ecdh.h",
+      "size": 361,
+      "sha256": "5b99fdd1dfea38640ed8a506fb9b66db381cc26a1254448a81cc6b161e41850f"
+    },
+    {
+      "path": "include/openssl/ecdsa.h",
+      "size": 361,
+      "sha256": "5b99fdd1dfea38640ed8a506fb9b66db381cc26a1254448a81cc6b161e41850f"
+    },
+    {
+      "path": "include/openssl/ecerr.h",
+      "size": 3359,
+      "sha256": "c072432649cd1e4bd1eb8c1f636bc2b57045d6f620d69d61c85f589d1c6b63e3"
+    },
+    {
+      "path": "include/openssl/encoder.h",
+      "size": 4570,
+      "sha256": "73459b25f863cf9bbb3de66f04ffe7ddaf9450f3c26afb1d5827325fa0a89fd9"
+    },
+    {
+      "path": "include/openssl/encodererr.h",
+      "size": 741,
+      "sha256": "d010ca78b1df89c7fe3410d2aa5674179bf6750a445382ab8a0314c20a5b9799"
+    },
+    {
+      "path": "include/openssl/engine.h",
+      "size": 37536,
+      "sha256": "185311cc9702aa00fcafefad6f83ca1f597659d5075b66100c61053e1be5f47d"
+    },
+    {
+      "path": "include/openssl/engineerr.h",
+      "size": 2034,
+      "sha256": "2732c698916f320ba12ba690a80c1ef0651112015c5eac6141b1c3c315d1f5fc"
+    },
+    {
+      "path": "include/openssl/err.h",
+      "size": 20953,
+      "sha256": "34175abed1967175849366372adb3301a42a526391effd2ce38542b9a5006104"
+    },
+    {
+      "path": "include/openssl/ess.h",
+      "size": 8849,
+      "sha256": "e80fef0c307583f1b1c7830390940d196d31e3d58985736439f51b4f035fe63c"
+    },
+    {
+      "path": "include/openssl/esserr.h",
+      "size": 982,
+      "sha256": "9ab984787cce1224e1426be57987e7726d8c5d38651dd96802a7d433c5288ae4"
+    },
+    {
+      "path": "include/openssl/evp.h",
+      "size": 94953,
+      "sha256": "41b42c68adfd98b9d8a80fb2d78bbdaf1094f43dd02be045c7d8605edf36a706"
+    },
+    {
+      "path": "include/openssl/evperr.h",
+      "size": 5528,
+      "sha256": "ee0a462f1985667434a2b8a91d5df67ce2ee74e4ad9246f660dece5fafcf4474"
+    },
+    {
+      "path": "include/openssl/fips_names.h",
+      "size": 1638,
+      "sha256": "95f0ddd1271d1bb609acbe42924e903a2dda8e224cced9eb56f5680a6ae75a8e"
+    },
+    {
+      "path": "include/openssl/fipskey.h",
+      "size": 1311,
+      "sha256": "4dfe3daf8837422d1a5265503d6cfc756b8e2f3d67eedb920f01a0e66806485e"
+    },
+    {
+      "path": "include/openssl/hmac.h",
+      "size": 1892,
+      "sha256": "9caf0b993c6ae2b3c75b9b585c8539dd358ca5f4edc42447295f87fc504eb1b9"
+    },
+    {
+      "path": "include/openssl/hpke.h",
+      "size": 6081,
+      "sha256": "58f81dab37eddc03b86db9dd640980fca872ddf19f4477482826a64f20454cb9"
+    },
+    {
+      "path": "include/openssl/http.h",
+      "size": 4717,
+      "sha256": "1f8d65d9633d54a74e8477396f2e3d34f5cdafc753fa8d56a5ee31753f5b734f"
+    },
+    {
+      "path": "include/openssl/httperr.h",
+      "size": 1892,
+      "sha256": "56b740a25198f30d19c8ed57b36679bbb32f8f2d97291155d4b3091c347ae423"
+    },
+    {
+      "path": "include/openssl/idea.h",
+      "size": 2285,
+      "sha256": "d114cb69e2e820008c508b7ad9002586806d82e3006e88162bd4a7c2dcd1e801"
+    },
+    {
+      "path": "include/openssl/indicator.h",
+      "size": 818,
+      "sha256": "4be987d4fe4a4b39feac27c2ee85000e1b6ca7188d8ca9f75689a8205c2b4563"
+    },
+    {
+      "path": "include/openssl/kdf.h",
+      "size": 4938,
+      "sha256": "a4a7c722598b9b5b5fa6e4d659a7c8cf659c5db60c7396ed021d434c45e552c6"
+    },
+    {
+      "path": "include/openssl/kdferr.h",
+      "size": 480,
+      "sha256": "cbf4bd667f0a53459163f546920c2c98ce6d10b0db99176c779d8bf32f04e8b7"
+    },
+    {
+      "path": "include/openssl/lhash.h",
+      "size": 33792,
+      "sha256": "5bde69bca9c55cc9e24942a025a69602874b40fdec585f28a12624327f59aa89"
+    },
+    {
+      "path": "include/openssl/macros.h",
+      "size": 10751,
+      "sha256": "dc27bc9e94abbb9e49bbcb604da5c061a65145586ac388c3fb4fc311daaccf96"
+    },
+    {
+      "path": "include/openssl/md2.h",
+      "size": 1336,
+      "sha256": "a8eb0a1cdd0ced053d0f5dc5d1f63fe67f96a83c1cc37b6bf7adde85a567a631"
+    },
+    {
+      "path": "include/openssl/md4.h",
+      "size": 1610,
+      "sha256": "75d0ff7b22daa2ab31a0cd03ce9ca10cef64f431d32c49def33d0f0164e36f0d"
+    },
+    {
+      "path": "include/openssl/md5.h",
+      "size": 1608,
+      "sha256": "e22e567d09253eebf2c17f620783808f407bc7b969aa90bf3b44ac9001f6d329"
+    },
+    {
+      "path": "include/openssl/mdc2.h",
+      "size": 1312,
+      "sha256": "740c2361d9b0ab5330ae0054e368f573416c401cb3855b72323967b29232421f"
+    },
+    {
+      "path": "include/openssl/ml_kem.h",
+      "size": 959,
+      "sha256": "58ecec9d4d95ab5172290a4c5725b7b6940149ecdbff5a33b93cc67ede1b25f7"
+    },
+    {
+      "path": "include/openssl/modes.h",
+      "size": 8135,
+      "sha256": "8ea97ace0601cdce6a12d0e1e92aefec062c299d0fcb5ff6477e3d752a9b9763"
+    },
+    {
+      "path": "include/openssl/obj_mac.h",
+      "size": 289525,
+      "sha256": "d51cb3f619888a0485ba46ad886f76ac605ce78a3cfbc080460947ab2dbb3a02"
+    },
+    {
+      "path": "include/openssl/objects.h",
+      "size": 7567,
+      "sha256": "b6227db488aa39ed20a29e67d48fe8fefb2f649a1afcc3149cba22ac26510057"
+    },
+    {
+      "path": "include/openssl/objectserr.h",
+      "size": 686,
+      "sha256": "fc14e6c9e71fb550363394f912cb72e6078dd11e300bdddfdd17ec118c88dc4b"
+    },
+    {
+      "path": "include/openssl/ocsp.h",
+      "size": 28357,
+      "sha256": "6e69bcea38e48adf149d4f0f330a8f68162536a9eda14cdb7215a392daf01936"
+    },
+    {
+      "path": "include/openssl/ocsperr.h",
+      "size": 1636,
+      "sha256": "51b319980fb406b70ff0aee9c145c260553f4ff6516305b9c2864643096cc30c"
+    },
+    {
+      "path": "include/openssl/opensslconf.h",
+      "size": 510,
+      "sha256": "7f4b522c049d0bd0d651e6f6ebe71d6df0c37231a94e32524da3f4642ebda3be"
+    },
+    {
+      "path": "include/openssl/opensslv.h",
+      "size": 3594,
+      "sha256": "6a022a0f3b958db6dbb23bcc00198e7af53d91ea1ab7126bd5295bdb898b9f18"
+    },
+    {
+      "path": "include/openssl/ossl_typ.h",
+      "size": 561,
+      "sha256": "8d430751bbcd1d9695f3dd85b16958fd6255dfbf55775207923f67cba1754548"
+    },
+    {
+      "path": "include/openssl/param_build.h",
+      "size": 2363,
+      "sha256": "f078c5549e172b49da9993ef68c7b7fedafd66b05255c9bf8a37154f0a40bdb7"
+    },
+    {
+      "path": "include/openssl/params.h",
+      "size": 7060,
+      "sha256": "b76d73449d8d44d14a7da9918caf3d1feee85b384e2d62ace73a8a1126152702"
+    },
+    {
+      "path": "include/openssl/pem.h",
+      "size": 22667,
+      "sha256": "9098124ff7a21c8f1db5ddead59b1cf092f88c9f44bf88dacd3c8de9c67ade76"
+    },
+    {
+      "path": "include/openssl/pem2.h",
+      "size": 523,
+      "sha256": "5bd104c872bbfee2d16f5af88c01b0aeee9f177ecc88c0dd237c9c9948eeedc6"
+    },
+    {
+      "path": "include/openssl/pemerr.h",
+      "size": 1836,
+      "sha256": "18c1dbdde2452416b1d49c7512b7c4b8bf26ac7b83f5c0ee5e27e9bec454d2fb"
+    },
+    {
+      "path": "include/openssl/pkcs12.h",
+      "size": 17388,
+      "sha256": "9db22e475c2547185d53a544db5d20f3327b94966ad824735ae8a4aca319b0f8"
+    },
+    {
+      "path": "include/openssl/pkcs12err.h",
+      "size": 1427,
+      "sha256": "fbf4142e0ee58b6c6841890d873f07ba0362e21ad74702d70552122e01c096e9"
+    },
+    {
+      "path": "include/openssl/pkcs7.h",
+      "size": 22320,
+      "sha256": "54cdcda2179f5f3c679cca379e29724cb2659681b8921541ce6fcbd93f20e562"
+    },
+    {
+      "path": "include/openssl/pkcs7err.h",
+      "size": 2242,
+      "sha256": "717e017e7d0981928b33820660e19d5c264a06a5e824b94194036a8be92be07c"
+    },
+    {
+      "path": "include/openssl/prov_ssl.h",
+      "size": 969,
+      "sha256": "23b96759ae94e17c7c0e7ee32a531676be2a276a6d9802828e80268e20f224fd"
+    },
+    {
+      "path": "include/openssl/proverr.h",
+      "size": 6414,
+      "sha256": "3aaec27b2bf592b5861a3524b6f03a541d7de34e6dfcbcabc2b6bc40221bc743"
+    },
+    {
+      "path": "include/openssl/provider.h",
+      "size": 3383,
+      "sha256": "dac4bfad226a8e5513cecf472e41e0b7ed93c95374a0ec3fd56f7b046e0aeff1"
+    },
+    {
+      "path": "include/openssl/quic.h",
+      "size": 2101,
+      "sha256": "a80af6c42394132eaad8de7177c6b0b3f747711730e8dd687acdc34284b3c2f8"
+    },
+    {
+      "path": "include/openssl/rand.h",
+      "size": 4058,
+      "sha256": "cb240ffedfd9516ec7a8cd0796951d46a4707c0460f940371620c83f7bafd037"
+    },
+    {
+      "path": "include/openssl/randerr.h",
+      "size": 2486,
+      "sha256": "a6acbb47da2f26fe5e572f232eb9d9ebcd65bb7c01d5984ab26229e5bf0bd45e"
+    },
+    {
+      "path": "include/openssl/rc2.h",
+      "size": 1771,
+      "sha256": "b86a429de0c73aca6e0504b8833c1dcd9e8c7cdf65c2b31b38d0d0c7b19cc5e9"
+    },
+    {
+      "path": "include/openssl/rc4.h",
+      "size": 1075,
+      "sha256": "1bb4fa9d14861cdcf0a721d8d1026be80ce019da459ffdd8b5c1d12365110e78"
+    },
+    {
+      "path": "include/openssl/rc5.h",
+      "size": 2146,
+      "sha256": "dd71ab468383a2a8ca4ff34f9273b481c1ed518c380da6d1ab82e9ca6b7edbd9"
+    },
+    {
+      "path": "include/openssl/ripemd.h",
+      "size": 1537,
+      "sha256": "4457b36942bc0e298c993b48468ef8f3f00331a9d67bd0b894dd5bc5f58ab35d"
+    },
+    {
+      "path": "include/openssl/rsa.h",
+      "size": 22275,
+      "sha256": "2c9780f9b4b35c3f14271962938e16b8505e9f5d38566c104bce9a82be23a0e1"
+    },
+    {
+      "path": "include/openssl/rsaerr.h",
+      "size": 3861,
+      "sha256": "b4f87b5dddc672b81de0dfd7f3c4e6409887bd08b286c99ded8f1255e5836804"
+    },
+    {
+      "path": "include/openssl/safestack.h",
+      "size": 29471,
+      "sha256": "d7c0567cdc7602dba07ab757750e5395dd674d24c9004f620ef5482f4bdf0e0f"
+    },
+    {
+      "path": "include/openssl/seed.h",
+      "size": 3611,
+      "sha256": "75a00b017f40beba051fdaad04876e18d3c80d1b1f1c21d78fafc69ae8e3b034"
+    },
+    {
+      "path": "include/openssl/self_test.h",
+      "size": 4720,
+      "sha256": "4bb6ecb6d55e5e1bee6ef79c24bc8691174ad1b5c160f7d3daea150c140d3abb"
+    },
+    {
+      "path": "include/openssl/sha.h",
+      "size": 4404,
+      "sha256": "7e006accd6565cc97dee672c097acc5e38482be7cd4fa1e0c316bf466425b895"
+    },
+    {
+      "path": "include/openssl/srp.h",
+      "size": 15464,
+      "sha256": "9ad6fdb50a7a1d11eb01b4e75aa0f2a8ec7cbf30e246f60d65fe2a11ebb09b36"
+    },
+    {
+      "path": "include/openssl/srtp.h",
+      "size": 1888,
+      "sha256": "6efa8edb1f040ba35cb05a671efc74c1494b9d4badc32d47cd5bb99e1a9cda38"
+    },
+    {
+      "path": "include/openssl/ssl.h",
+      "size": 125065,
+      "sha256": "7bf1cbc8868d6fe2068f641e2f932739cfd6ccfc31ef31ceae80312310c9741e"
+    },
+    {
+      "path": "include/openssl/ssl2.h",
+      "size": 625,
+      "sha256": "d33dc2afbcdee20f20ffcdd5cda6777c5e49a7cc37d513e4618b71a99129af20"
+    },
+    {
+      "path": "include/openssl/ssl3.h",
+      "size": 12748,
+      "sha256": "f98e0eb1702bf99614e92e2d09f1af5b59309e156441e40ab711df7d661536aa"
+    },
+    {
+      "path": "include/openssl/sslerr.h",
+      "size": 15413,
+      "sha256": "7a9dab7a198ea5c17fe5cf8e1905a54ae88c0044a86c1accf1e7cc9e7de374e2"
+    },
+    {
+      "path": "include/openssl/sslerr_legacy.h",
+      "size": 18269,
+      "sha256": "988c235994713d83d73ee904804f7edb4f6e321b4ab94c5aa5a9a0c7134fb499"
+    },
+    {
+      "path": "include/openssl/stack.h",
+      "size": 3122,
+      "sha256": "c81fbb17b5476dca609b96eb11372d1d246a49096838c2cf7e81ad6b25f69316"
+    },
+    {
+      "path": "include/openssl/store.h",
+      "size": 14008,
+      "sha256": "0fd665a474792f49055d7bd6e2bebed1449fb2dfd21ac042aa2cbc4cb6c8c66e"
+    },
+    {
+      "path": "include/openssl/storeerr.h",
+      "size": 1702,
+      "sha256": "e13ecdf3c46b4dde5d857f8a7a3e2c0a444e309aa05d789bf99d73ecefab87aa"
+    },
+    {
+      "path": "include/openssl/symhacks.h",
+      "size": 1102,
+      "sha256": "2b54552189bfbf4204c28c6a421b21702a3cd3dba37570dbcdadb7ee648f155b"
+    },
+    {
+      "path": "include/openssl/thread.h",
+      "size": 865,
+      "sha256": "583716b74d6aa0596c1d1b06cb16f657d4d9fb9c13cf30505ec0327046af6baf"
+    },
+    {
+      "path": "include/openssl/tls1.h",
+      "size": 63321,
+      "sha256": "f075f51b48cdc3503e40b8f81fb2b760ba2d4f315d2844759d9089ffb10613dc"
+    },
+    {
+      "path": "include/openssl/trace.h",
+      "size": 10823,
+      "sha256": "5b7f86a453e6b404ff019e23e84de856c2a25b8243d4bfb92c92471a3735e332"
+    },
+    {
+      "path": "include/openssl/ts.h",
+      "size": 19419,
+      "sha256": "3de4eecd9a731d9a05a1b7baab18cb1c62f59f8a9f9e5ed049525a8ada9207b8"
+    },
+    {
+      "path": "include/openssl/tserr.h",
+      "size": 2077,
+      "sha256": "27e66bf494926dea06d8c3800823f2485cf1a7f8f41f5628ff4a443f9bcceb87"
+    },
+    {
+      "path": "include/openssl/txt_db.h",
+      "size": 1635,
+      "sha256": "cbd03be764d6d12e12895703756fbe5f2b7611d4cd55d343837d48e8e6e60523"
+    },
+    {
+      "path": "include/openssl/types.h",
+      "size": 7354,
+      "sha256": "de5422d2e621df11c17ab18473ea4f2368ecc64b1e45311c4890cc62b31f81c5"
+    },
+    {
+      "path": "include/openssl/ui.h",
+      "size": 18935,
+      "sha256": "a262c2c9eefc098be303a9a33e648cab3ff5a822e64dc080e1e43aba411fa7c4"
+    },
+    {
+      "path": "include/openssl/uierr.h",
+      "size": 1062,
+      "sha256": "a21be118ee97343a03dc28256370839e5751c82a2a7bcb4c60fcbd97a9e2bef5"
+    },
+    {
+      "path": "include/openssl/whrlpool.h",
+      "size": 1681,
+      "sha256": "d38ef40783400956d571e442d4f459e9c611239d719eb128e19bc64982d01922"
+    },
+    {
+      "path": "include/openssl/x509.h",
+      "size": 68804,
+      "sha256": "cec32377180f125735394764f74d13cf74608911e98a72d70057b9cee33c732a"
+    },
+    {
+      "path": "include/openssl/x509_acert.h",
+      "size": 22314,
+      "sha256": "33af6fad14bb59bf619489d6262e9e70b2b0d3850eeaa9be1cbed4d2e40b1ba8"
+    },
+    {
+      "path": "include/openssl/x509_vfy.h",
+      "size": 48094,
+      "sha256": "08dba82ab2ff443ab14083d1ba2be27e1ff15f2d86a143c05adad410c3e220db"
+    },
+    {
+      "path": "include/openssl/x509err.h",
+      "size": 2368,
+      "sha256": "be93ee6c9d58aadb5f836d5e293ec93c94ffc603c46a1d8d1c8b31cf83959fb9"
+    },
+    {
+      "path": "include/openssl/x509v3.h",
+      "size": 131374,
+      "sha256": "2925b7dbe9167a965a7057e6a8e747e7354695acab61c108a54ce3802fe5632a"
+    },
+    {
+      "path": "include/openssl/x509v3err.h",
+      "size": 3578,
+      "sha256": "b9be8b0429bfaefb973531e81d598e40779b3788e129c4cc9e33651d2308b990"
+    },
+    {
+      "path": "lib/libcrypto.lib",
+      "size": 18255784,
+      "sha256": "dd54db69d76b146f9559e709b27651fbfd3f7bfa123330877e8b6abed40a69be"
+    },
+    {
+      "path": "lib/libssl.lib",
+      "size": 2280350,
+      "sha256": "57f96bbe974f5b03df30e118f61e8c0549c9f6289b7fd967d367171de107d15a"
+    }
+  ],
+  "header_configuration": {
+    "status": "通过",
+    "method": "cl /W4 /WX /std:c++20 全公共头文件；clang-cl 全部预处理宏相等",
+    "generated_headers": [
+      "openssl/asn1.h",
+      "openssl/asn1t.h",
+      "openssl/bio.h",
+      "openssl/cmp.h",
+      "openssl/cms.h",
+      "openssl/comp.h",
+      "openssl/conf.h",
+      "openssl/configuration.h",
+      "openssl/core_names.h",
+      "openssl/crmf.h",
+      "openssl/crypto.h",
+      "openssl/ct.h",
+      "openssl/err.h",
+      "openssl/ess.h",
+      "openssl/fipskey.h",
+      "openssl/lhash.h",
+      "openssl/ocsp.h",
+      "openssl/opensslv.h",
+      "openssl/pkcs12.h",
+      "openssl/pkcs7.h",
+      "openssl/safestack.h",
+      "openssl/srp.h",
+      "openssl/ssl.h",
+      "openssl/ui.h",
+      "openssl/x509.h",
+      "openssl/x509_acert.h",
+      "openssl/x509_vfy.h",
+      "openssl/x509v3.h"
+    ],
+    "shared_header_differences": [
+      {
+        "path": "openssl/asn1.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 1125
+        },
+        "windows_newlines": {
+          "crlf": 1125,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/asn1.h",
+          "+++ Windows/openssl/asn1.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/asn1.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\asn1.h.in",
+          "  *",
+          "  * Copyright 1995-2025 The OpenSSL Project Authors. All Rights Reserved.",
+          "  *"
+        ]
+      },
+      {
+        "path": "openssl/asn1t.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 935
+        },
+        "windows_newlines": {
+          "crlf": 935,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/asn1t.h",
+          "+++ Windows/openssl/asn1t.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/asn1t.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\asn1t.h.in",
+          "  *",
+          "  * Copyright 2000-2021 The OpenSSL Project Authors. All Rights Reserved.",
+          "  *"
+        ]
+      },
+      {
+        "path": "openssl/bio.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 1028
+        },
+        "windows_newlines": {
+          "crlf": 1028,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/bio.h",
+          "+++ Windows/openssl/bio.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/bio.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\bio.h.in",
+          "  *",
+          "  * Copyright 1995-2025 The OpenSSL Project Authors. All Rights Reserved.",
+          "  *"
+        ]
+      },
+      {
+        "path": "openssl/cmp.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 741
+        },
+        "windows_newlines": {
+          "crlf": 741,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/cmp.h",
+          "+++ Windows/openssl/cmp.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/cmp.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\cmp.h.in",
+          "  *",
+          "  * Copyright 2007-2026 The OpenSSL Project Authors. All Rights Reserved.",
+          "  * Copyright Nokia 2007-2019"
+        ]
+      },
+      {
+        "path": "openssl/cms.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 515
+        },
+        "windows_newlines": {
+          "crlf": 515,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/cms.h",
+          "+++ Windows/openssl/cms.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/cms.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\cms.h.in",
+          "  *",
+          "  * Copyright 2008-2025 The OpenSSL Project Authors. All Rights Reserved.",
+          "  *"
+        ]
+      },
+      {
+        "path": "openssl/comp.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 101
+        },
+        "windows_newlines": {
+          "crlf": 101,
+          "lf": 0
+        },
+        "diff": []
+      },
+      {
+        "path": "openssl/conf.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 219
+        },
+        "windows_newlines": {
+          "crlf": 219,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/conf.h",
+          "+++ Windows/openssl/conf.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/conf.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\conf.h.in",
+          "  *",
+          "  * Copyright 1995-2021 The OpenSSL Project Authors. All Rights Reserved.",
+          "  *"
+        ]
+      },
+      {
+        "path": "openssl/configuration.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 246
+        },
+        "windows_newlines": {
+          "crlf": 232,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/configuration.h",
+          "+++ Windows/openssl/configuration.h",
+          "@@ -1,7 +1,7 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by configdata.pm from ../../openssl/Configurations/common0.tmpl, ../../openssl/Configurations/unix-Makefile.tmpl",
+          "- * via Makefile.in",
+          "+ * Generated by configdata.pm from ..\\..\\openssl\\Configurations\\common0.tmpl, ..\\..\\openssl\\Configurations\\windows-makefile.tmpl",
+          "+ * via makefile.in",
+          "  *",
+          "  * Copyright 2016-2021 The OpenSSL Project Authors. All Rights Reserved.",
+          "  *",
+          "@@ -28,16 +28,9 @@",
+          "  */",
+          " ",
+          " /* clang-format off */",
+          "-/* OGPlay 打包生成：仅按编译目标选择平台差异，其余配置与上游一致。 */",
+          "-#if !((defined(__APPLE__) && defined(__MACH__) && (defined(__aarch64__) || defined(__x86_64__))) \\",
+          "-      || (defined(__ANDROID__) && defined(__aarch64__)))",
+          "-# error \"OGPlay OpenSSL SDK：尚未支持此编译目标\"",
+          "-#endif",
+          "-#if defined(__APPLE__) && defined(__MACH__)",
+          "-# ifndef OPENSSL_SYS_MACOSX",
+          "-#  define OPENSSL_SYS_MACOSX 1",
+          "-# endif",
+          "-#endif",
+          "+# ifndef OPENSSL_SYS_WIN64A",
+          "+#  define OPENSSL_SYS_WIN64A 1",
+          "+# endif",
+          " # define OPENSSL_CONFIGURED_API 30500",
+          " # ifndef OPENSSL_RAND_SEED_OS",
+          " #  define OPENSSL_RAND_SEED_OS",
+          "@@ -179,9 +172,6 @@",
+          " # endif",
+          " # ifndef OPENSSL_NO_WEAK_SSL_CIPHERS",
+          " #  define OPENSSL_NO_WEAK_SSL_CIPHERS",
+          "-# endif",
+          "-# ifndef OPENSSL_NO_WINSTORE",
+          "-#  define OPENSSL_NO_WINSTORE",
+          " # endif",
+          " # ifndef OPENSSL_NO_ZLIB",
+          " #  define OPENSSL_NO_ZLIB",
+          "@@ -215,10 +205,10 @@",
+          "     /* clang-format on */",
+          "     /* Only one for the following should be defined */",
+          "     /* clang-format off */",
+          "-#  define SIXTY_FOUR_BIT_LONG",
+          "+#  undef SIXTY_FOUR_BIT_LONG",
+          "     /* clang-format on */",
+          "     /* clang-format off */",
+          "-#  undef SIXTY_FOUR_BIT",
+          "+#  define SIXTY_FOUR_BIT",
+          "     /* clang-format on */",
+          "     /* clang-format off */",
+          " #  undef THIRTY_TWO_BIT",
+          "@@ -226,11 +216,7 @@",
+          " #endif",
+          " ",
+          " /* clang-format off */",
+          "-#if defined(__ANDROID__)",
+          "-# define RC4_INT unsigned char",
+          "-#else",
+          " # define RC4_INT unsigned int",
+          "-#endif",
+          " /* clang-format on */",
+          " ",
+          " #if defined(OPENSSL_NO_COMP) || (defined(OPENSSL_NO_BROTLI) && defined(OPENSSL_NO_ZSTD) && defined(OPENSSL_NO_ZLIB))"
+        ]
+      },
+      {
+        "path": "openssl/core_names.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 580
+        },
+        "windows_newlines": {
+          "crlf": 580,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/core_names.h",
+          "+++ Windows/openssl/core_names.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/core_names.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\core_names.h.in",
+          "  *",
+          "  * Copyright 2019-2025 The OpenSSL Project Authors. All Rights Reserved.",
+          "  *"
+        ]
+      },
+      {
+        "path": "openssl/crmf.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 279
+        },
+        "windows_newlines": {
+          "crlf": 279,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/crmf.h",
+          "+++ Windows/openssl/crmf.h",
+          "@@ -1,6 +1,6 @@",
+          " /*-",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/crmf.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\crmf.h.in",
+          "  *",
+          "  * Copyright 2007-2025 The OpenSSL Project Authors. All Rights Reserved.",
+          "  * Copyright Nokia 2007-2019"
+        ]
+      },
+      {
+        "path": "openssl/crypto.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 588
+        },
+        "windows_newlines": {
+          "crlf": 588,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/crypto.h",
+          "+++ Windows/openssl/crypto.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/crypto.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\crypto.h.in",
+          "  *",
+          "  * Copyright 1995-2025 The OpenSSL Project Authors. All Rights Reserved.",
+          "  * Copyright (c) 2002, Oracle and/or its affiliates. All rights reserved"
+        ]
+      },
+      {
+        "path": "openssl/ct.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 574
+        },
+        "windows_newlines": {
+          "crlf": 574,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/ct.h",
+          "+++ Windows/openssl/ct.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/ct.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\ct.h.in",
+          "  *",
+          "  * Copyright 2016-2020 The OpenSSL Project Authors. All Rights Reserved.",
+          "  *"
+        ]
+      },
+      {
+        "path": "openssl/err.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 517
+        },
+        "windows_newlines": {
+          "crlf": 517,
+          "lf": 0
+        },
+        "diff": []
+      },
+      {
+        "path": "openssl/ess.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 131
+        },
+        "windows_newlines": {
+          "crlf": 131,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/ess.h",
+          "+++ Windows/openssl/ess.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/ess.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\ess.h.in",
+          "  *",
+          "  * Copyright 2019-2021 The OpenSSL Project Authors. All Rights Reserved.",
+          "  *"
+        ]
+      },
+      {
+        "path": "openssl/fipskey.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 47
+        },
+        "windows_newlines": {
+          "crlf": 47,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/fipskey.h",
+          "+++ Windows/openssl/fipskey.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/fipskey.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\fipskey.h.in",
+          "  *",
+          "  * Copyright 2020-2024 The OpenSSL Project Authors. All Rights Reserved.",
+          "  *"
+        ]
+      },
+      {
+        "path": "openssl/lhash.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 417
+        },
+        "windows_newlines": {
+          "crlf": 417,
+          "lf": 0
+        },
+        "diff": []
+      },
+      {
+        "path": "openssl/ocsp.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 487
+        },
+        "windows_newlines": {
+          "crlf": 487,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/ocsp.h",
+          "+++ Windows/openssl/ocsp.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/ocsp.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\ocsp.h.in",
+          "  *",
+          "  * Copyright 2000-2021 The OpenSSL Project Authors. All Rights Reserved.",
+          "  *"
+        ]
+      },
+      {
+        "path": "openssl/opensslv.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 131
+        },
+        "windows_newlines": {
+          "crlf": 131,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/opensslv.h",
+          "+++ Windows/openssl/opensslv.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/opensslv.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\opensslv.h.in",
+          "  *",
+          "  * Copyright 1999-2025 The OpenSSL Project Authors. All Rights Reserved.",
+          "  *"
+        ]
+      },
+      {
+        "path": "openssl/pkcs12.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 370
+        },
+        "windows_newlines": {
+          "crlf": 370,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/pkcs12.h",
+          "+++ Windows/openssl/pkcs12.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/pkcs12.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\pkcs12.h.in",
+          "  *",
+          "  * Copyright 1999-2024 The OpenSSL Project Authors. All Rights Reserved.",
+          "  *"
+        ]
+      },
+      {
+        "path": "openssl/pkcs7.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 435
+        },
+        "windows_newlines": {
+          "crlf": 435,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/pkcs7.h",
+          "+++ Windows/openssl/pkcs7.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/pkcs7.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\pkcs7.h.in",
+          "  *",
+          "  * Copyright 1995-2021 The OpenSSL Project Authors. All Rights Reserved.",
+          "  *"
+        ]
+      },
+      {
+        "path": "openssl/safestack.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 303
+        },
+        "windows_newlines": {
+          "crlf": 303,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/safestack.h",
+          "+++ Windows/openssl/safestack.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/safestack.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\safestack.h.in",
+          "  *",
+          "  * Copyright 1999-2021 The OpenSSL Project Authors. All Rights Reserved.",
+          "  *"
+        ]
+      },
+      {
+        "path": "openssl/srp.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 291
+        },
+        "windows_newlines": {
+          "crlf": 291,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/srp.h",
+          "+++ Windows/openssl/srp.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/srp.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\srp.h.in",
+          "  *",
+          "  * Copyright 2004-2021 The OpenSSL Project Authors. All Rights Reserved.",
+          "  * Copyright (c) 2004, EdelKey Project. All Rights Reserved."
+        ]
+      },
+      {
+        "path": "openssl/ssl.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 2945
+        },
+        "windows_newlines": {
+          "crlf": 2945,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/ssl.h",
+          "+++ Windows/openssl/ssl.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/ssl.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\ssl.h.in",
+          "  *",
+          "  * Copyright 1995-2026 The OpenSSL Project Authors. All Rights Reserved.",
+          "  * Copyright (c) 2002, Oracle and/or its affiliates. All rights reserved"
+        ]
+      },
+      {
+        "path": "openssl/ui.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 409
+        },
+        "windows_newlines": {
+          "crlf": 409,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/ui.h",
+          "+++ Windows/openssl/ui.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/ui.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\ui.h.in",
+          "  *",
+          "  * Copyright 2001-2020 The OpenSSL Project Authors. All Rights Reserved.",
+          "  *"
+        ]
+      },
+      {
+        "path": "openssl/x509.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 1301
+        },
+        "windows_newlines": {
+          "crlf": 1301,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/x509.h",
+          "+++ Windows/openssl/x509.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/x509.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\x509.h.in",
+          "  *",
+          "  * Copyright 1995-2024 The OpenSSL Project Authors. All Rights Reserved.",
+          "  * Copyright (c) 2002, Oracle and/or its affiliates. All rights reserved"
+        ]
+      },
+      {
+        "path": "openssl/x509_acert.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 312
+        },
+        "windows_newlines": {
+          "crlf": 312,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/x509_acert.h",
+          "+++ Windows/openssl/x509_acert.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/x509_acert.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\x509_acert.h.in",
+          "  *",
+          "  * Copyright 2022-2026 The OpenSSL Project Authors. All Rights Reserved.",
+          "  *"
+        ]
+      },
+      {
+        "path": "openssl/x509_vfy.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 904
+        },
+        "windows_newlines": {
+          "crlf": 904,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/x509_vfy.h",
+          "+++ Windows/openssl/x509_vfy.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/x509_vfy.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\x509_vfy.h.in",
+          "  *",
+          "  * Copyright 1995-2025 The OpenSSL Project Authors. All Rights Reserved.",
+          "  *"
+        ]
+      },
+      {
+        "path": "openssl/x509v3.h",
+        "shared_newlines": {
+          "crlf": 0,
+          "lf": 2013
+        },
+        "windows_newlines": {
+          "crlf": 2013,
+          "lf": 0
+        },
+        "diff": [
+          "--- 共用/openssl/x509v3.h",
+          "+++ Windows/openssl/x509v3.h",
+          "@@ -1,6 +1,6 @@",
+          " /*",
+          "  * WARNING: do not edit!",
+          "- * Generated by Makefile from ../../openssl/include/openssl/x509v3.h.in",
+          "+ * Generated by makefile from ..\\..\\openssl\\include\\openssl\\x509v3.h.in",
+          "  *",
+          "  * Copyright 1999-2025 The OpenSSL Project Authors. All Rights Reserved.",
+          "  *"
+        ]
+      }
+    ],
+    "non_generated_headers": "与根目录共用头文件逐字节一致"
+  }
+}

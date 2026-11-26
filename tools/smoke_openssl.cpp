@@ -9,6 +9,10 @@
 #include <memory>
 #include <string>
 #include <vector>
+#if defined(_WIN32)
+#include <openssl/conf.h>
+#include <io.h>
+#else
 #include <fcntl.h>
 #include <unistd.h>
 
@@ -38,6 +42,8 @@ extern "C" FILE* fopen(const char* path, const char* mode) {
 extern "C" FILE* fopen64(const char* path, const char* mode) {
     return observed_fopen(path, mode);
 }
+#endif
+
 #endif
 
 [[noreturn]] static void fail(const char* message) {
@@ -229,6 +235,24 @@ static void protocol(int version, const char* cipher, X509* cert, EVP_PKEY* key,
 
 int main(int argc, char** argv) {
     check(argc == 2, "需要配置文件探针路径");
+#if defined(_WIN32)
+    // /MD 的 stdio 经 __imp_ 导入；用合法配置对默认 SSL_CTX 的副作用观测加载。
+    FILE* probe = nullptr;
+    check(fopen_s(&probe, argv[1], "w") == 0 && probe, "创建 Windows 配置探针");
+    std::fputs("openssl_conf = ogplay_init\n[ogplay_init]\nssl_conf = ogplay_ssl\n"
+               "[ogplay_ssl]\nsystem_default = ogplay_defaults\n[ogplay_defaults]\n"
+               "MinProtocol = TLSv1.3\nCipherString = AES256-SHA:@SECLEVEL=5\n", probe);
+    std::fclose(probe);
+    check(_putenv_s("OPENSSL_CONF", argv[1]) == 0, "设置配置探针环境");
+    check(OPENSSL_init_ssl(0, nullptr) == 1, "首次显式初始化 SSL");
+    check(ERR_peek_error() == 0, "初始化没有配置错误");
+    {
+        Context ctx(SSL_CTX_new(TLS_client_method()), SSL_CTX_free);
+        check(ctx && SSL_CTX_get_min_proto_version(ctx.get()) == 0 &&
+                     SSL_CTX_get_security_level(ctx.get()) == 2, "配置不得改变默认 TLS 策略");
+    }
+    std::printf("Windows 配置副作用检查通过：默认最低协议及安全级别未改变\n");
+#else
     // 首次 OpenSSL 调用就是显式初始化，随后用 BIO_new_file 自证探针有效。
     FILE* probe = observed_fopen(argv[1], "w");
     check(probe, "创建配置探针");
@@ -246,6 +270,7 @@ int main(int argc, char** argv) {
     BIO_free(file);
     unsigned after_probe = file_opens;
     std::printf("初始化配置读取检查通过：文件打开次数 %u，BIO 文件后端探针已自证\n", init_file_opens);
+#endif
     Key key(EVP_PKEY_Q_keygen(nullptr, nullptr, "RSA", size_t(2048)), EVP_PKEY_free);
     check(bool(key), "EVP_PKEY_Q_keygen 生成 RSA 密钥");
     auto cert = certificate(key.get());
@@ -256,8 +281,29 @@ int main(int argc, char** argv) {
     check(sni_calls >= 6, "所有连接的 SNI 回调");
     check(!OSSL_PROVIDER_load(nullptr, "不存在的外部模块"), "外部模块不可加载");
     ERR_clear_error();
+#if defined(_WIN32)
+    {
+        Context ctx(SSL_CTX_new(TLS_client_method()), SSL_CTX_free);
+        check(ctx && SSL_CTX_get_min_proto_version(ctx.get()) == 0 &&
+                     SSL_CTX_get_security_level(ctx.get()) == 2, "TLS 运行期间配置不得自动生效");
+    }
+    // 正向自证：同一个文件主动加载后确实改变默认策略，避免无效探针假通过。
+    check(CONF_modules_load_file(argv[1], nullptr, 0) == 1, "主动加载合法配置探针");
+    {
+        Context ctx(SSL_CTX_new(TLS_client_method()), SSL_CTX_free);
+        check(ctx && SSL_CTX_get_min_proto_version(ctx.get()) == TLS1_3_VERSION &&
+                     SSL_CTX_get_security_level(ctx.get()) == 5, "配置副作用探针必须有效");
+    }
+    check(ERR_peek_error() == 0, "配置探针正向自证没有错误");
+    std::printf("Windows 配置探针正向自证通过：主动加载后最低协议 TLS 1.3、安全级别 5\n");
+#else
     check(file_opens == after_probe, "TLS 运行期间不得自动打开配置文件");
+#endif
     std::printf("全部离线冒烟测试通过，SNI 回调 %d 次\n", sni_calls);
+#if defined(_WIN32)
+    _unlink(argv[1]);
+#else
     unlink(argv[1]);
+#endif
     return 0;
 }

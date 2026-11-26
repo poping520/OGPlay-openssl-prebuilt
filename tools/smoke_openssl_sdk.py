@@ -15,9 +15,17 @@ def main():
     p.add_argument('--sdk', type=Path, default=ROOT / 'macos-arm64/release')
     p.add_argument('--android-sdk', type=Path, default=DEFAULT_ANDROID_SDK)
     p.add_argument('--serial')
+    from windows_openssl import add_arguments, set_options
+    add_arguments(p)
+    p.add_argument('--platform', choices=['macos', 'android', 'windows'])
+    p.add_argument('--cpu', choices=['arm64', 'x64'])
+    p.add_argument('--compiler', choices=['msvc', 'clang-cl', 'both'], default='both')
     a = p.parse_args()
+    set_options(a)
     root = a.sdk.resolve()
     m = json.loads((root / 'manifest.json').read_text(encoding='utf-8'))
+    if (a.platform and a.platform != m['platform']) or (a.cpu and a.cpu != m['target_cpu']):
+        p.error('平台参数与清单不符')
     if m['files'] != files(root):
         raise RuntimeError('SDK 文件与清单不符')
     verify_shared(root.parents[1] / 'licenses', 'licenses')
@@ -25,6 +33,14 @@ def main():
     LOCAL.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=LOCAL, prefix='smoke-') as temp:
         exe = Path(temp) / 'smoke'
+        if m['platform'] == 'windows':
+            from windows_openssl import link_windows, execute, tools
+            for compiler in (['msvc', 'clang-cl'] if a.compiler == 'both' else [a.compiler]):
+                exe = Path(temp) / (compiler + '.exe')
+                link_windows(root, m, ROOT / 'tools/smoke_openssl.cpp', exe, compiler=compiler)
+                execute([exe, Path(temp) / 'observable.cnf'], env=tools().env)
+                print(f'Windows {compiler} 全部离线冒烟通过', flush=True)
+            return
         link(root, m, a.android_sdk, ROOT / 'tools/smoke_openssl.cpp', exe)
         if m['platform'] == 'macos':
             if m['target_cpu'] == 'x64':

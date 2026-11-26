@@ -126,7 +126,12 @@ def package(build, dest, sdk):
     target = dest / f'{m["platform"]}-{m["target_cpu"]}/release'
     verify_shared(dest / 'licenses', 'licenses')
     headers = dest / 'include'
-    if headers.exists():
+    if m['platform'] == 'windows':
+        from windows_openssl import verify_windows_headers
+        verify_shared(headers, 'headers')
+        m['header_configuration'] = verify_windows_headers(build, build / 'sdk/include', headers)
+        m['shared_headers'] = ''
+    elif headers.exists():
         verify_shared(headers, 'headers')
         actual = {r['path']: (headers / r['path']).read_bytes() for r in files(headers)}
         if shared_header_bytes(build) != actual:
@@ -136,7 +141,7 @@ def package(build, dest, sdk):
     else:
         m['shared_headers'] = ''
     with staging(target) as root:
-        for name in LIBS:
+        for name in m['link_order']:
             (root / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(build / 'sdk' / name, root / name)
         if not m['shared_headers']:
@@ -153,7 +158,7 @@ def verify(root, sdk):
     m = json.loads((root / 'manifest.json').read_text(encoding='utf-8'))
     expected = fields(m['platform'], m['target_cpu'], sdk)
     for k, value in expected.items():
-        if k != 'shared_headers' and m.get(k) != value:
+        if k not in ({'shared_headers', 'system_libraries'} if m['platform'] == 'windows' else {'shared_headers'}) and m.get(k) != value:
             raise RuntimeError(f'平台清单字段错误：{k}')
     if m.get('shared_headers') not in ('', 'include') or m.get('files') != files(root):
         raise RuntimeError('平台文件或布局不匹配')
@@ -161,11 +166,18 @@ def verify(root, sdk):
     verify_shared(parent / 'licenses', 'licenses')
     headers = parent / 'include' if m['shared_headers'] else root / 'include'
     verify_shared(headers, 'headers')
-    expected_names = set(LIBS)
+    expected_names = set(m['link_order'])
     if not m['shared_headers']:
         expected_names |= {'include/manifest.json'} | {'include/' + r['path'] for r in files(headers)}
     if {r['path'] for r in m['files']} != expected_names:
         raise RuntimeError('平台包含非 SDK 文件')
+    if m['platform'] == 'windows':
+        from windows_openssl import compare_headers, discover_libraries
+        if m['shared_headers'] or compare_headers(headers, parent / 'include', m['header_configuration']['generated_headers']) != m['header_configuration']['shared_header_differences']:
+            raise RuntimeError('Windows 头文件差异与清单不符')
+        libraries, evidence = discover_libraries(root, expected)
+        if libraries != m['system_libraries'] or evidence != m['system_library_probe']:
+            raise RuntimeError('Windows 系统库实测结果与清单不符')
     result = verify_archives(root, m['platform'], m['target_cpu'], sdk, headers)
     if result != m['verification'] or whole_link(root, m, sdk) != m['whole_archive_link']:
         raise RuntimeError('验证结果与清单不符')
@@ -201,7 +213,28 @@ def self_test():
             pass
         else:
             raise AssertionError('未检测到篡改')
+    windows_header_self_test()
     print('打包工具自测通过')
+
+def windows_header_self_test():
+    from windows_openssl import compare_headers
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        own, shared = root / 'own', root / 'shared'
+        own.mkdir(); shared.mkdir()
+        for directory in (own, shared):
+            (directory / 'ssl.h').write_bytes(b'public')
+            (directory / 'configuration.h').write_bytes(b'original')
+        (own / 'configuration.h').write_bytes(b'windows')
+        assert len(compare_headers(own, shared, ['configuration.h'])) == 1
+        (own / 'ssl.h').write_bytes(b'changed')
+        try:
+            compare_headers(own, shared, ['configuration.h'])
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError('未拒绝非生成头文件差异')
+
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
@@ -214,12 +247,24 @@ def main():
     p.add_argument('--licenses', type=Path)
     p.add_argument('--sdk', type=Path, default=ROOT / 'macos-arm64/release')
     p.add_argument('--android-sdk', type=Path, default=DEFAULT_ANDROID_SDK)
+    from windows_openssl import add_arguments, set_options
+    add_arguments(p)
+    p.add_argument('--platform', choices=['macos', 'android', 'windows'])
+    p.add_argument('--cpu', choices=['arm64', 'x64'])
     a = p.parse_args()
+    set_options(a)
     if a.self_test:
         self_test(); return
     headers = a.headers or (a.destination / 'include' if a.command == 'package-headers' else ROOT / 'include')
     licenses = a.licenses or (a.destination / 'licenses' if a.command == 'package-licenses' else ROOT / 'licenses')
-    builds = [x.resolve() for x in a.build] if a.build else [LOCAL / f'{p}-{c}' for p, c in TARGETS]
+    builds = [x.resolve() for x in a.build] if a.build else [LOCAL / f'{p}-{c}' for p, c in TARGETS if p != 'windows']
+    if a.platform and a.cpu and (a.platform, a.cpu) not in TARGETS:
+        p.error('不支持的平台与 CPU 组合')
+    if a.command in ('package', 'verify') and a.platform:
+        path = builds[0] / 'ogplay-openssl-manifest.json' if a.command == 'package' else a.sdk / 'manifest.json'
+        selected = json.loads(path.read_text(encoding='utf-8'))
+        if selected['platform'] != a.platform or (a.cpu and selected['target_cpu'] != a.cpu):
+            p.error('平台参数与清单不符')
     if a.command == 'package-headers':
         package_headers(builds, headers.resolve(), a.android_sdk)
     elif a.command == 'package-licenses':
