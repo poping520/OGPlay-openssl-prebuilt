@@ -31,6 +31,7 @@ extern "C" {
 /* OGPlay 打包生成：仅按编译目标选择平台差异，其余配置与上游一致。 */
 #if !((defined(__APPLE__) && defined(__MACH__) && (defined(__aarch64__) || defined(__x86_64__))) \
       || (defined(__ANDROID__) && defined(__aarch64__)) \
+      || (defined(__linux__) && !defined(__ANDROID__) && defined(__x86_64__)) \
       || (defined(_WIN32) && defined(_WIN64) && (defined(_M_X64) || defined(__x86_64__)) && !defined(_M_ARM64EC)))
 # error "OGPlay OpenSSL SDK：尚未支持此编译目标"
 #endif

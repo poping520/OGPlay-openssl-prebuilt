@@ -38,7 +38,7 @@ static FILE* observed_fopen(const char* path, const char* mode) {
 extern "C" FILE* fopen(const char* path, const char* mode) {
     return observed_fopen(path, mode);
 }
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(__linux__)
 extern "C" FILE* fopen64(const char* path, const char* mode) {
     return observed_fopen(path, mode);
 }

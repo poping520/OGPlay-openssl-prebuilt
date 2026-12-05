@@ -1,5 +1,10 @@
 # OGPlay OpenSSL 静态 SDK
 
+Linux x64 SDK 位于 `linux-x64/release/lib/`（`libssl.a`、`libcrypto.a`），
+与其他平台共用 `include/` 和 `licenses/`。使用上游 `linux-x86_64` 目标，
+使用系统 Clang/Clang++，保留汇编优化；消费时按 ssl、crypto 顺序链接，并使用 `-pthread`。
+Linux 构建、验证命令及 glibc 要求见 [工具说明](tools/README.md#linux-x64)。
+
 此仓库仅分发 OGPlay 宿主 TLS 引擎使用的可重定位静态 SDK：`libssl.a`、
 `libcrypto.a`（Windows 为 `libssl.lib`、`libcrypto.lib`）和公共头文件。TLS 密文通过内存 BIO 处理，证书信任由消费方的
 平台原生接口判定（macOS SecTrust、Android 系统 CA 目录、Windows 原生证书链接口）。本仓库不接入 OGPlay，
@@ -27,16 +32,17 @@
 | macOS x64 | darwin64-x86_64-cc | macOS 13.3 | include |
 | Android arm64-v8a | android-arm64 | API 23，NDK r30 | include |
 | Windows x64 | VC-WIN64A | 未单独验收最低 Windows 版本 | include |
+| Linux x64 | linux-x86_64 | glibc，版本要求见 Linux 平台清单 | include |
 
-四个平台共用根目录 `include/` 和 `licenses/`，平台清单的 `shared_headers` 为
+五个平台共用根目录 `include/` 和 `licenses/`，平台清单的 `shared_headers` 为
 `include`、`shared_licenses` 为 `licenses`，均相对于 SDK 根目录。Windows release
 不再保留自有 include。头文件与许可证清单记录逐文件大小和 SHA-256。
 
 `configuration.h` 根据编译器内建目标宏选择：macOS 的 `OPENSSL_SYS_MACOSX`、Windows
-x64 的 `OPENSSL_SYS_WIN64A`；macOS/Android 使用 LP64 的 `SIXTY_FOUR_BIT_LONG`，
+x64 的 `OPENSSL_SYS_WIN64A`；macOS/Android/Linux 使用 LP64 的 `SIXTY_FOUR_BIT_LONG`，
 Windows 使用 LLP64 的 `SIXTY_FOUR_BIT`；仅非 Windows 定义 `OPENSSL_NO_WINSTORE`；
-Android 的 `RC4_INT` 为 `unsigned char`，其他三个目标为 `unsigned int`。
-消费方无需手动定义平台配置。准入仅接受上述四种目标，Windows ARM64/ARM64EC/x86 均拒绝。
+Android 的 `RC4_INT` 为 `unsigned char`，其余目标为 `unsigned int`。
+消费方无需手动定义平台配置。准入仅接受上述五种目标，Windows ARM64/ARM64EC/x86 均拒绝。
 
 打包只修改 SDK 头文件副本；Windows 生成文件的 CRLF 和已知生成器注释归一化为与
 共用文件一致的 LF 与注释，非生成头文件必须逐字节相同。其余差异拒绝打包。
@@ -44,15 +50,15 @@ Android 的 `RC4_INT` 为 `unsigned char`，其他三个目标为 `unsigned int`
 
 ## 配置与链接
 
-四个目标均使用 `no-shared no-module no-dso no-engine no-autoload-config no-quic
+五个目标均使用 `no-shared no-module no-dso no-engine no-autoload-config no-quic
 no-docs no-ssl3`，保留汇编优化和默认的 `no-weak-ssl-ciphers`。provider 编入
 静态库，不依赖外部模块。保留 TLS 1.0 和 TLS 1.1，最低协议和 security level
 由 OGPlay 运行时控制。常规连接应由消费方设置适当策略；冒烟仅为证明旧协议存在而
 对 TLS 1.0 使用 SECLEVEL=0。
 
-macOS/Android 的 `--prefix=/ogplay-openssl`、`--openssldir=/ogplay-openssl/ssl` 为中性路径。
+macOS/Android/Linux 的 `--prefix=/ogplay-openssl`、`--openssldir=/ogplay-openssl/ssl` 为中性路径。
 不随附或自动加载配置文件；不要通过显式配置加载 API 或初始化选项重新启用文件加载。
-macOS/Android 的 C 编译使用 `-fvisibility=hidden -g0 -fPIC`。上游汇编有默认可见符号，SDK 副本另外
+macOS/Android/Linux 的 C 编译使用 `-fvisibility=hidden -g0 -fPIC`。上游汇编有默认可见符号，SDK 副本另外
 使用 macOS `nmedit -p` 或 NDK `llvm-objcopy --set-symbols-visibility` 隐藏所有已定义
 全局符号，保留归档的跨对象链接能力。原始构建库不作此修改。
 
@@ -232,3 +238,36 @@ Windows 配置探针使用真实、语法有效的 `ssl_conf`，加载后会把�
 - macOS arm64/x64 本次完成配置宏等价及制品哈希核对，当前 Windows 主机无法原生
   编译或运行 macOS 消费程序，本次未重跑 macOS 冒烟。前文 macOS 原生/Rosetta 结果
   属于合并前验证。日志保留在 `.local/include-merge/`。
+
+## Linux x64 验证（2026-12-05）
+
+发布基线为 Ubuntu 24.04、目标 glibc ≥ 2.38，C/C++ 统一使用系统 Clang，C++ 使用系统
+libstdc++。本次在 Ubuntu 24.04.4、glibc 2.39 上使用
+`Ubuntu clang version 18.1.3 (1ubuntu1)`，固定 OpenSSL 3.5.9 tarball 的 SHA-256
+和官方主密钥 GPG 签名均通过；完整构建及构建验证耗时 133.23 秒。
+
+- `build_openssl.py all`、SDK 打包、复验及全部离线 TLS 冒烟通过；包括 TLS 1.3/1.2
+  会话复用、TLS 1.2 AES-GCM/ChaCha20、TLS 1.0、六次 SNI、DER 链、延后信任/不信任
+  校验和无自动配置读取。两个工具自测通过。
+- 1,071 个对象（ssl 51、crypto 1,020）的成员名称、对象数量与替换前完全相同；
+  已定义 GLOBAL/WEAK 符号集合分别为 1,221 和 8,861，逐项相同，全部为 HIDDEN。
+  每个对象均为 ELF64 x86-64 可重定位对象、以 ELF 魔数开头，无调试段或 LLVM bitcode。
+- 禁用功能列表及原因完全相同，Configure 参数保持原值；未增加 LTO、`-march` 或 `-mtune`。
+  142 个原始公共头文件及按既有规则生成的共享头文件均与替换前逐字节相同；所有公共头
+  文件通过 Clang++ C++20 编译，根目录 include 和其他平台清单均未修改。
+- `--whole-archive` 消费测试最高引用仍为 `GLIBC_2.38`；相较旧版，版本集合不再引用
+  `GLIBC_2.4`、`GLIBC_2.15`。Clang++ 链接产物的动态依赖为 `libstdc++.so.6`、
+  `libm.so.6`、`libgcc_s.so.1`、`libc.so.6`；原先仅为 `libc.so.6`。这是 C++ 消费
+  测试的驱动隐式依赖；静态 OpenSSL 库仍是 C 库，显式系统库仍只有 pthread。
+- 静态库大小：`libssl.a` 从 1,460,660 字节变为 1,438,236 字节；`libcrypto.a` 从
+  12,687,072 字节变为 11,456,544 字节。逐文件 SHA-256 见 Linux 平台 manifest。
+
+- 同配置上游 `make -j2 test`：退出码 0、`Result: PASS`，`Files=347, Tests=4005`；
+  270 个配方通过、77 个跳过、0 个失败，测试阶段 436 秒，
+  含测试程序构建的完整命令耗时 535.83 秒。准备阶段另有 1 个 FIPS 配方跳过
+  （`Files=1, Tests=0, Result: NOTESTS`），未计为执行通过。正式跳过项包括关闭的 QUIC、
+  动态 ENGINE、FIPS、自动配置、共享库、外部测试及不适用的系统或可选功能。
+
+完整日志、耗时和逐项跳过原因分别位于忽略的 `.local/clang-linux-x64-make-test.log`、
+`.local/clang-linux-x64-make-test.time`、`.local/clang-linux-x64-validation.json`；
+构建、打包、复验与离线冒烟日志同样保存在 `.local/clang-linux-x64-*`。

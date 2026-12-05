@@ -70,7 +70,7 @@ def unified_configuration(data, platform):
         if text.count(old) != 1:
             raise RuntimeError('configuration.h 的已知平台差异发生变化，需审查合并规则')
         text = text.replace(old, new)
-    if platform not in ('macos', 'android', 'windows'):
+    if platform not in ('macos', 'android', 'windows', 'linux'):
         raise RuntimeError('未知头文件平台')
     if text.count(mac) != (1 if platform == 'macos' else 0) or text.count(win) != (1 if platform == 'windows' else 0):
         raise RuntimeError('configuration.h 平台标记不符')
@@ -86,6 +86,7 @@ def unified_configuration(data, platform):
         '/* OGPlay 打包生成：仅按编译目标选择平台差异，其余配置与上游一致。 */\n'
         '#if !((defined(__APPLE__) && defined(__MACH__) && (defined(__aarch64__) || defined(__x86_64__))) \\\n'
         '      || (defined(__ANDROID__) && defined(__aarch64__)) \\\n'
+        '      || (defined(__linux__) && !defined(__ANDROID__) && defined(__x86_64__)) \\\n'
         '      || (defined(_WIN32) && defined(_WIN64) && (defined(_M_X64) || defined(__x86_64__)) && !defined(_M_ARM64EC)))\n'
         '# error "OGPlay OpenSSL SDK：尚未支持此编译目标"\n'
         '#endif\n'
@@ -164,6 +165,10 @@ def package_licenses(source, dest):
 
 def package(build, dest, sdk):
     m = json.loads((build / 'ogplay-openssl-manifest.json').read_text(encoding='utf-8'))
+    if m['platform'] == 'linux':
+        expected_toolchain = fields(m['platform'], m['target_cpu'], sdk)['toolchain']
+        if m.get('toolchain') != expected_toolchain:
+            raise RuntimeError('Linux 构建清单工具链与当前 Clang 不符')
     target = dest / f'{m["platform"]}-{m["target_cpu"]}/release'
     verify_shared(dest / 'licenses', 'licenses')
     headers = dest / 'include'
@@ -309,7 +314,7 @@ def main():
     p.add_argument('--android-sdk', type=Path, default=DEFAULT_ANDROID_SDK)
     from windows_openssl import add_arguments, set_options
     add_arguments(p)
-    p.add_argument('--platform', choices=['macos', 'android', 'windows'])
+    p.add_argument('--platform', choices=['macos', 'android', 'windows', 'linux'])
     p.add_argument('--cpu', choices=['arm64', 'x64'])
     a = p.parse_args()
     set_options(a)
@@ -317,7 +322,7 @@ def main():
         self_test(); return
     headers = a.headers or (a.destination / 'include' if a.command == 'package-headers' else ROOT / 'include')
     licenses = a.licenses or (a.destination / 'licenses' if a.command == 'package-licenses' else ROOT / 'licenses')
-    builds = [x.resolve() for x in a.build] if a.build else [LOCAL / f'{p}-{c}' for p, c in TARGETS if p != 'windows']
+    builds = [x.resolve() for x in a.build] if a.build else [LOCAL / f'{p}-{c}' for p, c in TARGETS if p in ('macos', 'android')]
     if a.platform and a.cpu and (a.platform, a.cpu) not in TARGETS:
         p.error('不支持的平台与 CPU 组合')
     if a.command in ('package', 'verify') and a.platform:

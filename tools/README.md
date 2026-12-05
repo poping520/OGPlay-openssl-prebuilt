@@ -1,5 +1,45 @@
 # OpenSSL SDK 维护工具
 
+## Linux x64
+
+需要 Linux x86_64、Clang/Clang++、Perl、GNU Make、binutils、curl、Python 3.12+；
+存在 gpg 时必须通过固定官方密钥的签名校验。沿用固定 OpenSSL 3.5.9 与原有功能裁剪，
+使用上游 `linux-x86_64` 目标，保留汇编、PIC 和 pthread。
+
+```sh
+python3 tools/build_openssl.py all --platform linux --cpu x64 --jobs 2
+python3 tools/package_openssl_sdk.py package --build .local/linux-x64 --destination .
+python3 tools/package_openssl_sdk.py verify --sdk linux-x64/release
+python3 tools/smoke_openssl_sdk.py --sdk linux-x64/release
+```
+
+重新打包前移走或删除旧的 `linux-x64/`，确保打包目标目录不存在。
+公共头文件已支持 Linux x64；升级或重建共用头文件可用
+`package-headers --build .local/linux-x64 --headers .local/openssl-sdk/include`，
+必须比较所有头文件并同步清单绑定的配置哈希后再发布。
+Linux SDK 归档副本通过逐对象 ELF 符号表把已定义的 GLOBAL/WEAK 符号设为 HIDDEN，
+保留绑定、索引和重定位；原始上游归档保持不变。
+检查全部对象架构、无调试段、隐藏符号、禁用功能和整库链接，随后运行离线 TLS 测试。
+上游测试：在 `.local/linux-x64/` 中运行 `make -j2 test`。
+
+消费时使用根目录 `include/`，按顺序链接 `linux-x64/release/lib/libssl.a`、
+`libcrypto.a`，并使用 `-pthread`。本机 glibc 2.39 构建的整库链接测试引用最高
+`GLIBC_2.38`，发布目标为 glibc ≥ 2.38。详细依赖记录在平台清单中。
+
+2026-12-05 在 Ubuntu 24.04.4、glibc 2.39 上使用系统
+`Ubuntu clang version 18.1.3 (1ubuntu1)` 构建，C++ 使用系统 libstdc++。
+固定 tarball SHA-256 和官方 GPG 主密钥签名均通过；编译、打包、复验、整库链接及全部
+离线 TLS 冒烟通过。1,071 个 ELF64 x86-64 对象（ssl 51、crypto 1,020）、已定义全局
+符号集合与禁用功能列表均与替换前相同，全部符号已隐藏，无调试段和 LLVM bitcode。
+142 个原始及共享公共头文件逐字节不变，通过 Clang++ C++20 编译。
+整库消费产物最高 GLIBC 引用仍为 2.38；Clang++ 隐式系统依赖及库大小变化见根目录 README。
+清单的 Linux `toolchain` 字段记录 `clang --version` 首行，打包及复验会校验该值。
+同配置上游 `make -j2 test` 为 PASS：347 个正式配方，270 通过、77 跳过、0 失败，
+4,005 项断言，测试阶段 436 秒，含测试程序构建共 535.83 秒。
+准备阶段另有 1 个 FIPS 配方跳过（`Result: NOTESTS`）；跳过项不计为执行通过。
+完整上游日志为 `.local/clang-linux-x64-make-test.log`，逐项跳过原因及比较摘要为
+`.local/clang-linux-x64-validation.json`；其他日志和耗时均保存在 `.local/clang-linux-x64-*`。
+
 macOS/Android 需要 Python 3.12+、系统 Perl、make、curl 和 Apple Command Line Tools。
 Windows 原生工具及命令见文末。
 Android 使用 `~/Library/Android/sdk/ndk/30.0.16248370`，可用 `--android-sdk`

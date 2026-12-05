@@ -436,7 +436,7 @@
         "path": "openssl/configuration.h",
         "shared_newlines": {
           "crlf": 0,
-          "lf": 258
+          "lf": 259
         },
         "windows_newlines": {
           "crlf": 232,
@@ -455,13 +455,14 @@
           "  *",
           "  * Copyright 2016-2021 The OpenSSL Project Authors. All Rights Reserved.",
           "  *",
-          "@@ -28,21 +28,9 @@",
+          "@@ -28,22 +28,9 @@",
           "  */",
           " ",
           " /* clang-format off */",
           "-/* OGPlay 打包生成：仅按编译目标选择平台差异，其余配置与上游一致。 */",
           "-#if !((defined(__APPLE__) && defined(__MACH__) && (defined(__aarch64__) || defined(__x86_64__))) \\",
           "-      || (defined(__ANDROID__) && defined(__aarch64__)) \\",
+          "-      || (defined(__linux__) && !defined(__ANDROID__) && defined(__x86_64__)) \\",
           "-      || (defined(_WIN32) && defined(_WIN64) && (defined(_M_X64) || defined(__x86_64__)) && !defined(_M_ARM64EC)))",
           "-# error \"OGPlay OpenSSL SDK：尚未支持此编译目标\"",
           "-#endif",
@@ -477,7 +478,7 @@
           " # define OPENSSL_CONFIGURED_API 30500",
           " # ifndef OPENSSL_RAND_SEED_OS",
           " #  define OPENSSL_RAND_SEED_OS",
-          "@@ -185,11 +173,6 @@",
+          "@@ -186,11 +173,6 @@",
           " # ifndef OPENSSL_NO_WEAK_SSL_CIPHERS",
           " #  define OPENSSL_NO_WEAK_SSL_CIPHERS",
           " # endif",
@@ -489,7 +490,7 @@
           " # ifndef OPENSSL_NO_ZLIB",
           " #  define OPENSSL_NO_ZLIB",
           " # endif",
-          "@@ -222,27 +205,18 @@",
+          "@@ -223,27 +205,18 @@",
           "     /* clang-format on */",
           "     /* Only one for the following should be defined */",
           "     /* clang-format off */",
@@ -961,6 +962,6 @@
       }
     ],
     "non_generated_headers": "与原始公共头文件逐字节一致",
-    "configuration_sha256": "98a1d4dff494b44822e1b116fa8c51756acd005a707c58aea44b28129e518392"
+    "configuration_sha256": "e194426e215226e0764c5b6b6ae1d1798aab132af5c06b32b4a8d01e857a8c02"
   }
 }

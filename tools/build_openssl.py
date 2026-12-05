@@ -25,7 +25,8 @@ OPTIONS = ['no-shared', 'no-module', 'no-dso', 'no-engine', 'no-autoload-config'
            'no-quic', 'no-docs', 'no-ssl3']
 LIBS = ['lib/libssl.a', 'lib/libcrypto.a']
 TARGETS = {('macos', 'arm64'): 'darwin64-arm64-cc', ('macos', 'x64'): 'darwin64-x86_64-cc',
-           ('android', 'arm64'): 'android-arm64', ('windows', 'x64'): 'VC-WIN64A'}
+           ('android', 'arm64'): 'android-arm64', ('windows', 'x64'): 'VC-WIN64A',
+           ('linux', 'x64'): 'linux-x86_64'}
 KEYS = ['TLS_client_method', 'TLS_server_method', 'SSL_CTX_new', 'SSL_new', 'SSL_ctrl',
         'BIO_new_bio_pair', 'BIO_s_mem', 'SSL_get0_peer_certificate', 'SSL_get1_session',
         'X509_STORE_CTX_new', 'EVP_PKEY_Q_keygen']
@@ -60,11 +61,13 @@ def config(platform, cpu, sdk=DEFAULT_ANDROID_SDK):
             '-O3', '-fvisibility=hidden', '-g0', '-fPIC']
     if platform == 'macos':
         args += [f'--target={"x86_64" if cpu == "x64" else cpu}-apple-macos13.3']
-    else:
+    elif platform == 'android':
         args += ['-D__ANDROID_API__=23']
     return args
 
 def compiler(platform, cpu, sdk):
+    if platform == 'linux':
+        return ['clang++']
     if platform == 'macos':
         return ['/usr/bin/clang++', f'--target={"x86_64" if cpu == "x64" else cpu}-apple-macos13.3']
     return [str(ndk(sdk) / 'bin/aarch64-linux-android23-clang++'), '-static-libstdc++']
@@ -81,7 +84,7 @@ def environment(platform, sdk):
         env['ANDROID_NDK_ROOT'] = str(ndk(sdk).parents[3])
         env['PATH'] = str(ndk(sdk) / 'bin') + os.pathsep + env['PATH']
     else:
-        env['CC'] = '/usr/bin/clang'
+        env['CC'] = 'clang' if platform == 'linux' else '/usr/bin/clang'
     return env
 
 def sync(source):
@@ -165,7 +168,10 @@ def build(source, output, platform, cpu, sdk, jobs):
 
 
 def hide_symbols(archive, platform, sdk):
-    if platform == 'macos':
+    if platform == 'linux':
+        from linux_openssl import hide_elf_symbols
+        hide_elf_symbols(archive)
+    elif platform == 'macos':
         run(['xcrun', 'nmedit', '-p', archive])
     else:
         binary = ndk(sdk) / 'bin'
@@ -194,9 +200,9 @@ def archive_members(path, coff=False):
         size = int(h[48:58]); name = h[:16].decode().strip(); body = data[offset+60:offset+60+size]
         if coff and (size < 0 or len(body) != size):
             raise RuntimeError('COFF 归档成员长度损坏')
-        if coff and name == '//':
+        if name == '//':
             longnames = body
-        elif coff and name.startswith('/') and name[1:].isdigit():
+        elif name.startswith('/') and name[1:].isdigit():
             name = longnames[int(name[1:]):].split(b'\0', 1)[0].split(b'/\n', 1)[0].decode()
         if name.startswith('#1/'):
             length = int(name[3:]); name = body[:length].rstrip(b'\0').decode(); body = body[length:]
@@ -243,8 +249,9 @@ def verify_archives(root, platform, cpu, sdk, headers_root=None):
                 if versions != [(1, (13 << 16) | (3 << 8))]:
                     raise RuntimeError(f'{name} 最低系统版本错误：{versions}')
             else:
-                if b[:6] != b'\x7fELF\x02\x01' or struct.unpack_from('<H', b, 18)[0] != 183 or struct.unpack_from('<H', b, 16)[0] != 1:
-                    raise RuntimeError(f'{name} 不是 AArch64 ELF 可重定位对象')
+                machine = 62 if platform == 'linux' else 183
+                if b[:6] != b'\x7fELF\x02\x01' or struct.unpack_from('<H', b, 18)[0] != machine or struct.unpack_from('<H', b, 16)[0] != 1:
+                    raise RuntimeError(f'{name} ELF 架构或对象类型错误')
         if not count:
             raise RuntimeError('空归档')
         counts[lib] = count
@@ -258,7 +265,7 @@ def verify_archives(root, platform, cpu, sdk, headers_root=None):
                         raise RuntimeError(f'符号可见性错误：{line}')
                     symbols.add(line.split()[-1].removeprefix('_'))
         else:
-            readelf = ndk(sdk) / 'bin/llvm-readelf'
+            readelf = 'readelf' if platform == 'linux' else ndk(sdk) / 'bin/llvm-readelf'
             syms = run([readelf, '-sW', p], capture=True)
             for line in syms.splitlines():
                 cols = line.split()
@@ -288,7 +295,8 @@ def verify_archives(root, platform, cpu, sdk, headers_root=None):
     for feature in ['TLS1', 'TLS1_1']:
         if re.search(r'#\s*define\s+OPENSSL_NO_' + feature + r'\b', macros):
             raise RuntimeError(f'旧协议被关闭：{feature}')
-    return dict(status='通过', archive_members=counts, architecture='逐对象通过', minimum_system='逐对象 LC_BUILD_VERSION 通过' if platform == 'macos' else 'API 23 工具链及链接产物标记通过', visibility='nm -m: private external' if platform == 'macos' else 'llvm-readelf -sW: HIDDEN', debug_sections='无', local_paths='无', required_symbols=KEYS, dynamic_loader_references='无 dlopen/dlsym/dlclose 等引用', configured_features='禁用项及旧 TLS 协议宏检查通过', disabled_symbols='QUIC 协议实现、ENGINE、DSO 平台加载后端无定义', upstream_boundary='no-quic 保留第三方 QUIC TLS API 与兼容入口；no-dso 保留 DSO 空后端入口')
+    minimum = {'macos': '逐对象 LC_BUILD_VERSION 通过', 'android': 'API 23 工具链及链接产物标记通过', 'linux': 'glibc 版本要求见 whole_archive_link.glibc_versions'}[platform]
+    return dict(status='通过', archive_members=counts, architecture='逐对象通过', minimum_system=minimum, visibility='nm -m: private external' if platform == 'macos' else ('llvm-readelf -sW: HIDDEN' if platform == 'android' else 'readelf -sW: HIDDEN'), debug_sections='无', local_paths='无', required_symbols=KEYS, dynamic_loader_references='无 dlopen/dlsym/dlclose 等引用', configured_features='禁用项及旧 TLS 协议宏检查通过', disabled_symbols='QUIC 协议实现、ENGINE、DSO 平台加载后端无定义', upstream_boundary='no-quic 保留第三方 QUIC TLS API 与兼容入口；no-dso 保留 DSO 空后端入口')
 
 def link(root, manifest, sdk, source, executable, whole=False):
     platform = manifest['platform']; cpu = manifest['target_cpu']
@@ -320,6 +328,10 @@ def fields(platform, cpu, sdk):
         from windows_openssl import windows_fields
         m.update(windows_fields())
         return m
+    if platform == 'linux':
+        m.update(system_libraries=['pthread'], c_runtime='glibc',
+                 toolchain=run(['clang', '--version'], capture=True).splitlines()[0].strip())
+        return m
     m.update(dict(minimum_macos='13.3') if platform == 'macos' else dict(minimum_android_api=23, android_abi='arm64-v8a', ndk_version=NDK_VERSION, ndk='<NDK>'))
     return m
 
@@ -338,6 +350,10 @@ def whole_link(root, m, sdk):
                 raise RuntimeError('链接产物 API 标记不是 23：' + notes)
             deps = run([ndk(sdk) / 'bin/llvm-readelf', '-d', exe], capture=True)
             needed = re.findall(r'Shared library: \[(.*?)\]', deps)
+        elif m['platform'] == 'linux':
+            needed = re.findall(r'Shared library: \[(.*?)\]', run(['readelf', '-d', exe], capture=True))
+            versions = sorted(set(re.findall(r'GLIBC_[\d.]+', run(['readelf', '-V', exe], capture=True))), key=lambda s: tuple(map(int, s[6:].split('.'))))
+            return dict(status='通过', mode='--whole-archive', explicit_system_libraries=m['system_libraries'], dynamic_dependencies=needed, glibc_versions=versions)
         else:
             needed = run(['/usr/bin/otool', '-L', exe], capture=True).splitlines()[1:]
             needed = [x.strip() for x in needed]
@@ -359,7 +375,7 @@ def verify(output, platform, cpu, sdk):
 
 def self_test():
     assert 'no-tls1' not in OPTIONS and 'no-tls1_1' not in OPTIONS
-    assert len(TARGETS) == 4 and 'no-autoload-config' in OPTIONS
+    assert len(TARGETS) == 5 and 'no-autoload-config' in OPTIONS
     assert config('macos', 'x64')[-1] == '--target=x86_64-apple-macos13.3'
     with tempfile.TemporaryDirectory() as tmp:
         p = Path(tmp) / 'x'; p.write_bytes(b'abc')
@@ -374,7 +390,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('command', nargs='?', choices=['sync', 'configure', 'build', 'verify', 'all', 'print-config'])
     p.add_argument('--self-test', action='store_true')
-    p.add_argument('--platform', choices=['macos', 'android', 'windows'], default='macos')
+    p.add_argument('--platform', choices=['macos', 'android', 'windows', 'linux'], default='macos')
     p.add_argument('--cpu', choices=['arm64', 'x64'], default='arm64')
     p.add_argument('--jobs', type=int, default=min(os.cpu_count() or 4, 12))
     p.add_argument('--source', type=Path, default=ROOT / 'openssl')

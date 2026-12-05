@@ -17,7 +17,7 @@ def main():
     p.add_argument('--serial')
     from windows_openssl import add_arguments, set_options
     add_arguments(p)
-    p.add_argument('--platform', choices=['macos', 'android', 'windows'])
+    p.add_argument('--platform', choices=['macos', 'android', 'windows', 'linux'])
     p.add_argument('--cpu', choices=['arm64', 'x64'])
     p.add_argument('--compiler', choices=['msvc', 'clang-cl', 'both'], default='both')
     a = p.parse_args()
@@ -42,8 +42,8 @@ def main():
                 print(f'Windows {compiler} 全部离线冒烟通过', flush=True)
             return
         link(root, m, a.android_sdk, ROOT / 'tools/smoke_openssl.cpp', exe)
-        if m['platform'] == 'macos':
-            if m['target_cpu'] == 'x64':
+        if m['platform'] in ('macos', 'linux'):
+            if m['platform'] == 'macos' and m['target_cpu'] == 'x64':
                 try:
                     run(['/usr/bin/arch', '-x86_64', '/usr/bin/true'], capture=True)
                 except subprocess.CalledProcessError:
