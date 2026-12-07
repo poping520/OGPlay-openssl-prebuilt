@@ -26,15 +26,16 @@ Linux 构建、验证命令及 glibc 要求见 [工具说明](tools/README.md#li
 
 ## 平台与布局
 
-| 平台 | Configure 目标 | 最低系统 | 头文件目录 |
-| --- | --- | --- | --- |
-| macOS arm64 | darwin64-arm64-cc | macOS 13.3 | include |
-| macOS x64 | darwin64-x86_64-cc | macOS 13.3 | include |
-| Android arm64-v8a | android-arm64 | API 23，NDK r30 | include |
-| Windows x64 | VC-WIN64A | 未单独验收最低 Windows 版本 | include |
-| Linux x64 | linux-x86_64 | glibc，版本要求见 Linux 平台清单 | include |
+| 平台 | Configure 目标 / 工具链 | 最低系统 | 头文件目录 | 验证状态 |
+| --- | --- | --- | --- | --- |
+| iOS arm64 | ios64-xcrun；Xcode 26.3 / iPhoneOS 26.2，Apple clang 17 | iOS 14.0 | include | 仅链接验证，未在设备运行 |
+| macOS arm64 | darwin64-arm64-cc | macOS 13.3 | include | 既有验证见下文 |
+| macOS x64 | darwin64-x86_64-cc | macOS 13.3 | include | 既有验证见下文 |
+| Android arm64-v8a | android-arm64 | API 23，NDK r30 | include | 既有验证见下文 |
+| Windows x64 | VC-WIN64A | 未单独验收最低 Windows 版本 | include | 既有验证见下文 |
+| Linux x64 | linux-x86_64 | glibc，版本要求见 Linux 平台清单 | include | 既有验证见下文 |
 
-五个平台共用根目录 `include/` 和 `licenses/`，平台清单的 `shared_headers` 为
+六个平台共用根目录 `include/` 和 `licenses/`，平台清单的 `shared_headers` 为
 `include`、`shared_licenses` 为 `licenses`，均相对于 SDK 根目录。Windows release
 不再保留自有 include。头文件与许可证清单记录逐文件大小和 SHA-256。
 
@@ -42,7 +43,7 @@ Linux 构建、验证命令及 glibc 要求见 [工具说明](tools/README.md#li
 x64 的 `OPENSSL_SYS_WIN64A`；macOS/Android/Linux 使用 LP64 的 `SIXTY_FOUR_BIT_LONG`，
 Windows 使用 LLP64 的 `SIXTY_FOUR_BIT`；仅非 Windows 定义 `OPENSSL_NO_WINSTORE`；
 Android 的 `RC4_INT` 为 `unsigned char`，其余目标为 `unsigned int`。
-消费方无需手动定义平台配置。准入仅接受上述五种目标，Windows ARM64/ARM64EC/x86 均拒绝。
+消费方无需手动定义平台配置。准入仅接受上述六种目标，Windows ARM64/ARM64EC/x86 均拒绝。
 
 打包只修改 SDK 头文件副本；Windows 生成文件的 CRLF 和已知生成器注释归一化为与
 共用文件一致的 LF 与注释，非生成头文件必须逐字节相同。其余差异拒绝打包。
@@ -271,3 +272,20 @@ libstdc++。本次在 Ubuntu 24.04.4、glibc 2.39 上使用
 完整日志、耗时和逐项跳过原因分别位于忽略的 `.local/clang-linux-x64-make-test.log`、
 `.local/clang-linux-x64-make-test.time`、`.local/clang-linux-x64-validation.json`；
 构建、打包、复验与离线冒烟日志同样保存在 `.local/clang-linux-x64-*`。
+
+## iOS arm64
+
+`ios-arm64/release/lib/` 提供 `libssl.a` 和 `libcrypto.a`，保留上游汇编优化，
+全部全局定义按 macOS 的 `nmedit -p` 规则隐藏。消费方无需额外宏或显式系统 framework/库，
+使用 Apple C++ 驱动依次链接 `libssl.a`、`libcrypto.a`。
+
+共用 `configuration.h` 按编译器的 `__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__`
+区分 iOS 和 macOS；上游 iOS 配置要求 `OPENSSL_SYS_iOS`、`OPENSSL_NO_ASYNC` 及
+`RC4_INT=unsigned char`。六目标预处理宏等价检查通过，旧五目标的展开语义和平台清单
+保持不变；头文件清单已更新。旧平台清单中配置头哈希通过移除仅 iOS 的已知条件分支后
+恢复的原始字节校验，不要求改写这些清单。
+
+本机已完成构建、打包、全部六平台清单校验、逐对象 IOS/arm64/minos 14.0/sdk 26.2、
+无 bitcode/本机路径、符号隐藏、整库链接和既有 C++20 消费冒烟链接。
+**仅链接验证，未在设备运行**；TLS、随机数、证书和默认配置读取的运行时冒烟，
+留到 OGPlay iOS App 上真机验证，不以 macOS 结果代替。

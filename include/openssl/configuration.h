@@ -39,9 +39,18 @@ extern "C" {
 # ifndef OPENSSL_SYS_WIN64A
 #  define OPENSSL_SYS_WIN64A 1
 # endif
+#elif defined(__APPLE__) && defined(__MACH__) && defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__)
+# ifndef OPENSSL_SYS_iOS
+#  define OPENSSL_SYS_iOS 1
+# endif
 #elif defined(__APPLE__) && defined(__MACH__)
 # ifndef OPENSSL_SYS_MACOSX
 #  define OPENSSL_SYS_MACOSX 1
+# endif
+#endif
+#if defined(__APPLE__) && defined(__MACH__) && defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__)
+# ifndef OPENSSL_NO_ASYNC
+#  define OPENSSL_NO_ASYNC
 # endif
 #endif
 # define OPENSSL_CONFIGURED_API 30500
@@ -239,7 +248,7 @@ extern "C" {
 #endif
 
 /* clang-format off */
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || (defined(__APPLE__) && defined(__MACH__) && defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__))
 # define RC4_INT unsigned char
 #else
 # define RC4_INT unsigned int

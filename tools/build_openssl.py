@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / '.local'
@@ -26,7 +27,7 @@ OPTIONS = ['no-shared', 'no-module', 'no-dso', 'no-engine', 'no-autoload-config'
 LIBS = ['lib/libssl.a', 'lib/libcrypto.a']
 TARGETS = {('macos', 'arm64'): 'darwin64-arm64-cc', ('macos', 'x64'): 'darwin64-x86_64-cc',
            ('android', 'arm64'): 'android-arm64', ('windows', 'x64'): 'VC-WIN64A',
-           ('linux', 'x64'): 'linux-x86_64'}
+           ('linux', 'x64'): 'linux-x86_64', ('ios', 'arm64'): 'ios64-xcrun'}
 KEYS = ['TLS_client_method', 'TLS_server_method', 'SSL_CTX_new', 'SSL_new', 'SSL_ctrl',
         'BIO_new_bio_pair', 'BIO_s_mem', 'SSL_get0_peer_certificate', 'SSL_get1_session',
         'X509_STORE_CTX_new', 'EVP_PKEY_Q_keygen']
@@ -61,11 +62,17 @@ def config(platform, cpu, sdk=DEFAULT_ANDROID_SDK):
             '-O3', '-fvisibility=hidden', '-g0', '-fPIC']
     if platform == 'macos':
         args += [f'--target={"x86_64" if cpu == "x64" else cpu}-apple-macos13.3']
+    elif platform == 'ios':
+        args += ['--target=arm64-apple-ios14.0', '-mios-version-min=14.0']
     elif platform == 'android':
         args += ['-D__ANDROID_API__=23']
     return args
 
 def compiler(platform, cpu, sdk):
+    if platform == 'ios':
+        return [run(['xcrun', '--sdk', 'iphoneos', '-f', 'clang++'], capture=True).strip(),
+                '--target=arm64-apple-ios14.0', '-isysroot',
+                run(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'], capture=True).strip()]
     if platform == 'linux':
         return ['clang++']
     if platform == 'macos':
@@ -78,9 +85,15 @@ def environment(platform, sdk):
         return tools().env
     env = os.environ.copy()
     # 不允许宿主环境静默改变构建参数。
-    for k in ['CFLAGS', 'CPPFLAGS', 'CXXFLAGS', 'LDFLAGS', 'CC', 'CXX', 'AR', 'RANLIB', 'CROSS_COMPILE', 'MACOSX_DEPLOYMENT_TARGET']:
+    for k in ['CFLAGS', 'CPPFLAGS', 'CXXFLAGS', 'LDFLAGS', 'CC', 'CXX', 'AR', 'RANLIB', 'CROSS_COMPILE', 'MACOSX_DEPLOYMENT_TARGET', 'SDKROOT', 'IPHONEOS_DEPLOYMENT_TARGET']:
         env.pop(k, None)
-    if platform == 'android':
+    if platform == 'ios':
+        env['SDKROOT'] = run(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'], capture=True).strip()
+        env['IPHONEOS_DEPLOYMENT_TARGET'] = '14.0'
+        clang = Path(run(['xcrun', '--sdk', 'iphoneos', '-f', 'clang'], capture=True).strip())
+        env['PATH'] = str(clang.parent) + os.pathsep + env['PATH']
+        env['CC'] = 'clang -isysroot ios-sdk -include ios-sdk-version.h'
+    elif platform == 'android':
         env['ANDROID_NDK_ROOT'] = str(ndk(sdk).parents[3])
         env['PATH'] = str(ndk(sdk) / 'bin') + os.pathsep + env['PATH']
     else:
@@ -134,6 +147,12 @@ def configure(source, output, platform, cpu, sdk):
     sync(source)
     output.mkdir(parents=True, exist_ok=True)
     args = config(platform, cpu, sdk)
+    if platform == 'ios':
+        sdk_version = run(['xcrun', '--sdk', 'iphoneos', '--show-sdk-version'], capture=True).strip().replace('.', ', ')
+        (output / 'ios-sdk-version.h').write_text('#ifdef __ASSEMBLER__\n.build_version ios, 14, 0 sdk_version ' + sdk_version + '\n#endif\n', encoding='utf-8')
+        sdk_link = output / 'ios-sdk'
+        sdk_link.unlink(missing_ok=True)
+        sdk_link.symlink_to(Path(run(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'], capture=True).strip()), target_is_directory=True)
     existing = output / 'build-config.json'
     expected = dict(openssl_version=VERSION, source_sha256=SHA256, platform=platform, target_cpu=cpu, configure_args=args)
     if existing.exists() and json.loads(existing.read_text()) != expected:
@@ -171,7 +190,7 @@ def hide_symbols(archive, platform, sdk):
     if platform == 'linux':
         from linux_openssl import hide_elf_symbols
         hide_elf_symbols(archive)
-    elif platform == 'macos':
+    elif platform in ('macos', 'ios'):
         run(['xcrun', 'nmedit', '-p', archive])
     else:
         binary = ndk(sdk) / 'bin'
@@ -229,24 +248,24 @@ def verify_archives(root, platform, cpu, sdk, headers_root=None):
         count = 0
         for name, b in archive_members(p):
             count += 1
-            if platform == 'macos':
+            if platform in ('macos', 'ios'):
                 magic, arch, sub, typ, ncmd, length, flags, reserved = struct.unpack_from('<8I', b)
-                if arch != (0x100000c if cpu == 'arm64' else 0x1000007) or typ != 1:
+                if arch != (0x100000c if cpu == 'arm64' else 0x1000007) or typ != 1 or (platform == 'ios' and sub & 0xffffff != 0):
                     raise RuntimeError(f'{name} 架构错误')
                 offset = 32; versions = []
                 for _ in range(ncmd):
                     cmd, size = struct.unpack_from('<II', b, offset)
                     if cmd == 0x32:
-                        plat, minimum = struct.unpack_from('<II', b, offset+8)
-                        versions.append((plat, minimum))
+                        versions.append(struct.unpack_from('<III' if platform == 'ios' else '<II', b, offset+8))
                     if cmd == 0x19:
                         nsects = struct.unpack_from('<I', b, offset+64)[0]
                         for i in range(nsects):
                             sec = offset+72+i*80
-                            if b[sec+16:sec+32].rstrip(b'\0') == b'__DWARF':
+                            if b[sec+16:sec+32].rstrip(b'\0') in (b'__DWARF', b'__LLVM'):
                                 raise RuntimeError(f'{name} 包含调试段')
                     offset += size
-                if versions != [(1, (13 << 16) | (3 << 8))]:
+                expected = [(2, 14 << 16, (26 << 16) | (2 << 8))] if platform == 'ios' else [(1, (13 << 16) | (3 << 8))]
+                if versions != expected:
                     raise RuntimeError(f'{name} 最低系统版本错误：{versions}')
             else:
                 machine = 62 if platform == 'linux' else 183
@@ -255,7 +274,7 @@ def verify_archives(root, platform, cpu, sdk, headers_root=None):
         if not count:
             raise RuntimeError('空归档')
         counts[lib] = count
-        if platform == 'macos':
+        if platform in ('macos', 'ios'):
             nm = run(['/usr/bin/nm', '-m', p], capture=True)
             for line in nm.splitlines():
                 if '(undefined)' in line:
@@ -295,8 +314,8 @@ def verify_archives(root, platform, cpu, sdk, headers_root=None):
     for feature in ['TLS1', 'TLS1_1']:
         if re.search(r'#\s*define\s+OPENSSL_NO_' + feature + r'\b', macros):
             raise RuntimeError(f'旧协议被关闭：{feature}')
-    minimum = {'macos': '逐对象 LC_BUILD_VERSION 通过', 'android': 'API 23 工具链及链接产物标记通过', 'linux': 'glibc 版本要求见 whole_archive_link.glibc_versions'}[platform]
-    return dict(status='通过', archive_members=counts, architecture='逐对象通过', minimum_system=minimum, visibility='nm -m: private external' if platform == 'macos' else ('llvm-readelf -sW: HIDDEN' if platform == 'android' else 'readelf -sW: HIDDEN'), debug_sections='无', local_paths='无', required_symbols=KEYS, dynamic_loader_references='无 dlopen/dlsym/dlclose 等引用', configured_features='禁用项及旧 TLS 协议宏检查通过', disabled_symbols='QUIC 协议实现、ENGINE、DSO 平台加载后端无定义', upstream_boundary='no-quic 保留第三方 QUIC TLS API 与兼容入口；no-dso 保留 DSO 空后端入口')
+    minimum = {'ios': '逐对象 IOS minos 14.0 sdk 26.2 通过', 'macos': '逐对象 LC_BUILD_VERSION 通过', 'android': 'API 23 工具链及链接产物标记通过', 'linux': 'glibc 版本要求见 whole_archive_link.glibc_versions'}[platform]
+    return dict(status='通过', archive_members=counts, architecture='逐对象通过', minimum_system=minimum, visibility='nm -m: private external' if platform in ('macos', 'ios') else ('llvm-readelf -sW: HIDDEN' if platform == 'android' else 'readelf -sW: HIDDEN'), debug_sections='无', local_paths='无', required_symbols=KEYS, dynamic_loader_references='无 dlopen/dlsym/dlclose 等引用', configured_features='禁用项及旧 TLS 协议宏检查通过', disabled_symbols='QUIC 协议实现、ENGINE、DSO 平台加载后端无定义', upstream_boundary='no-quic 保留第三方 QUIC TLS API 与兼容入口；no-dso 保留 DSO 空后端入口')
 
 def link(root, manifest, sdk, source, executable, whole=False):
     platform = manifest['platform']; cpu = manifest['target_cpu']
@@ -308,7 +327,7 @@ def link(root, manifest, sdk, source, executable, whole=False):
     args += ['-D' + d for d in manifest['consumer_defines']]
     libs = [root / x for x in manifest['link_order']]
     if whole:
-        if platform == 'macos':
+        if platform in ('macos', 'ios'):
             args += [f'-Wl,-force_load,{p}' for p in libs]
         else:
             args += ['-Wl,--whole-archive', *libs, '-Wl,--no-whole-archive']
@@ -332,8 +351,21 @@ def fields(platform, cpu, sdk):
         m.update(system_libraries=['pthread'], c_runtime='glibc',
                  toolchain=run(['clang', '--version'], capture=True).splitlines()[0].strip())
         return m
+    if platform == 'ios':
+        m.update(minimum_ios='14.0', build_parameters=dict(CC='clang -isysroot ios-sdk -include ios-sdk-version.h', assembly_metadata='preinclude generated .build_version IOS 14.0 with xcrun SDK version; upstream sources unchanged'), sdk_version=run(['xcrun', '--sdk', 'iphoneos', '--show-sdk-version'], capture=True).strip(),
+                 xcode_version=run(['xcodebuild', '-version'], capture=True).strip(),
+                 toolchain=run(compiler(platform, cpu, sdk) + ['--version'], capture=True).splitlines()[0],
+                 known_gaps=['仅链接验证，未在设备运行；运行时冒烟留待 OGPlay iOS App 真机验证'])
+        return m
     m.update(dict(minimum_macos='13.3') if platform == 'macos' else dict(minimum_android_api=23, android_abi='arm64-v8a', ndk_version=NDK_VERSION, ndk='<NDK>'))
     return m
+
+def check_ios_image(path):
+    if run(['xcrun', 'lipo', '-archs', path], capture=True).strip() != 'arm64':
+        raise RuntimeError('Expected thin iOS arm64 image')
+    info = run(['xcrun', 'vtool', '-show-build', path], capture=True)
+    if not all(re.search(p, info) for p in (r'platform IOS\b', r'minos 14\.0\b', r'sdk 26\.2\b')):
+        raise RuntimeError('Wrong iOS image target: ' + info)
 
 def whole_link(root, m, sdk):
     if m['platform'] == 'windows':
@@ -355,9 +387,11 @@ def whole_link(root, m, sdk):
             versions = sorted(set(re.findall(r'GLIBC_[\d.]+', run(['readelf', '-V', exe], capture=True))), key=lambda s: tuple(map(int, s[6:].split('.'))))
             return dict(status='通过', mode='--whole-archive', explicit_system_libraries=m['system_libraries'], dynamic_dependencies=needed, glibc_versions=versions)
         else:
+            if m['platform'] == 'ios':
+                check_ios_image(exe)
             needed = run(['/usr/bin/otool', '-L', exe], capture=True).splitlines()[1:]
             needed = [x.strip() for x in needed]
-    return dict(status='通过', mode='force_load' if m['platform'] == 'macos' else '--whole-archive', explicit_system_libraries=m['system_libraries'], dynamic_dependencies=needed)
+    return dict(status='通过', mode='force_load' if m['platform'] in ('macos', 'ios') else '--whole-archive', explicit_system_libraries=m['system_libraries'], dynamic_dependencies=needed)
 
 def verify(output, platform, cpu, sdk):
     root = output / 'sdk'
@@ -375,7 +409,9 @@ def verify(output, platform, cpu, sdk):
 
 def self_test():
     assert 'no-tls1' not in OPTIONS and 'no-tls1_1' not in OPTIONS
-    assert len(TARGETS) == 5 and 'no-autoload-config' in OPTIONS
+    assert len(TARGETS) == 6 and 'no-autoload-config' in OPTIONS
+    assert config('ios', 'arm64')[0] == 'ios64-xcrun'
+    assert config('ios', 'arm64')[-2:] == ['--target=arm64-apple-ios14.0', '-mios-version-min=14.0']
     assert config('macos', 'x64')[-1] == '--target=x86_64-apple-macos13.3'
     with tempfile.TemporaryDirectory() as tmp:
         p = Path(tmp) / 'x'; p.write_bytes(b'abc')
@@ -390,7 +426,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('command', nargs='?', choices=['sync', 'configure', 'build', 'verify', 'all', 'print-config'])
     p.add_argument('--self-test', action='store_true')
-    p.add_argument('--platform', choices=['macos', 'android', 'windows', 'linux'], default='macos')
+    p.add_argument('--platform', choices=['macos', 'android', 'windows', 'linux', 'ios'], default='macos')
     p.add_argument('--cpu', choices=['arm64', 'x64'], default='arm64')
     p.add_argument('--jobs', type=int, default=min(os.cpu_count() or 4, 12))
     p.add_argument('--source', type=Path, default=ROOT / 'openssl')
@@ -406,6 +442,7 @@ def main():
         p.error('需要子命令且 --jobs 必须为正数')
     if (a.platform, a.cpu) not in TARGETS:
         p.error('不支持的平台与 CPU 组合')
+    started = time.monotonic()
     output = (a.output or LOCAL / f'{a.platform}-{a.cpu}').resolve(); source = a.source.resolve()
     if a.command == 'print-config':
         print(json.dumps(fields(a.platform, a.cpu, a.android_sdk), ensure_ascii=False, indent=2))
@@ -418,6 +455,11 @@ def main():
             build(source, output, a.platform, a.cpu, a.android_sdk, a.jobs)
         if a.command in ('verify', 'all'):
             verify(output, a.platform, a.cpu, a.android_sdk)
+            if a.platform == 'ios':
+                path = output / 'ogplay-openssl-manifest.json'
+                manifest = json.loads(path.read_text(encoding='utf-8'))
+                manifest['elapsed_seconds'] = round(time.monotonic() - started, 3)
+                write_json(path, manifest)
 
 if __name__ == '__main__':
     try:

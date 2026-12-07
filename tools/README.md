@@ -228,3 +228,31 @@ Pop-Location
 
 完整日志留在 `.local/windows-x64-make-test.log`。仅将原始上游通过/失败/跳过统计写入
 结果，不把跳过算作执行通过。测试构建的命令行程序、测试程序与 PDB 均不打包。
+
+## iOS arm64
+
+需要 Xcode 26.3 和 iPhoneOS 26.2，最低 iOS 14.0，仅真机 arm64。
+工具通过 `xcrun --sdk iphoneos --show-sdk-path` 和 `-f clang` 查询工具链，
+使用上游 `ios64-xcrun`，显式目标和最低版本覆盖上游默认值。
+为避免诊断字符串记录本机路径，编译使用输出目录中的相对 `ios-sdk` 符号链接。
+输出目录生成的 `ios-sdk-version.h` 只为汇编输入提供 `.build_version` 的 SDK 字段；
+C 代码不受影响，上游源码未修改。所有中间文件和日志在 `.local/`。
+
+```sh
+python3 tools/build_openssl.py all --platform ios --cpu arm64
+# 首次加入 iOS 共用分支时，先暂存并检查；目标目录必须不存在。
+python3 tools/package_openssl_sdk.py package-headers --build .local/ios-arm64 --headers .local/ios-headers
+python3 tools/package_openssl_sdk.py verify-configurations --build .local/ios-arm64
+python3 tools/package_openssl_sdk.py package --platform ios --cpu arm64 --build .local/ios-arm64 --destination .
+python3 tools/package_openssl_sdk.py verify --sdk ios-arm64/release
+python3 tools/package_openssl_sdk.py verify-manifests --destination .
+python3 tools/smoke_openssl_sdk.py --sdk ios-arm64/release
+```
+
+仓库已包含六平台共用头文件；`package-headers` 生成的新头文件必须与根目录相同，
+不能覆盖公共目录中的其他文件。`verify-configurations` 对旧五目标比较旧配置视图的
+全部预处理宏，对 iOS 比较上游实际生成配置的全部宏。
+`verify-manifests` 校验全部平台及共用目录的文件集合、大小、SHA-256 和配置绑定；
+不会尝试在 macOS 上执行其他平台程序。新平台 `verify` 另做逐对象和整库链接验证。
+冒烟入口仅编译链接 `smoke_openssl.cpp`，可执行文件保留在 `.local/ios-link-smoke/`，
+不运行、不连接设备。运行时冒烟留待 OGPlay iOS App 真机验证。

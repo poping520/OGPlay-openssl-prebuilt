@@ -61,6 +61,8 @@ def header_records(build):
 def unified_configuration(data, platform):
     text = data.decode('utf-8').replace('\r\n', '\n')
     mac = '# ifndef OPENSSL_SYS_MACOSX\n#  define OPENSSL_SYS_MACOSX 1\n# endif\n'
+    ios = mac.replace('OPENSSL_SYS_MACOSX', 'OPENSSL_SYS_iOS')
+    async_block = '# ifndef OPENSSL_NO_ASYNC\n#  define OPENSSL_NO_ASYNC\n# endif\n'
     win = '# ifndef OPENSSL_SYS_WIN64A\n#  define OPENSSL_SYS_WIN64A 1\n# endif\n'
     store = '# ifndef OPENSSL_NO_WINSTORE\n#  define OPENSSL_NO_WINSTORE\n# endif\n'
     limbs = '#  define SIXTY_FOUR_BIT_LONG\n    /* clang-format on */\n    /* clang-format off */\n#  undef SIXTY_FOUR_BIT\n'
@@ -70,11 +72,15 @@ def unified_configuration(data, platform):
         if text.count(old) != 1:
             raise RuntimeError('configuration.h 的已知平台差异发生变化，需审查合并规则')
         text = text.replace(old, new)
-    if platform not in ('macos', 'android', 'windows', 'linux'):
+    if platform not in ('macos', 'android', 'windows', 'linux', 'ios'):
         raise RuntimeError('未知头文件平台')
     if text.count(mac) != (1 if platform == 'macos' else 0) or text.count(win) != (1 if platform == 'windows' else 0):
         raise RuntimeError('configuration.h 平台标记不符')
-    text = text.replace(mac, '').replace(win, '')
+    if text.count(ios) != (1 if platform == 'ios' else 0):
+        raise RuntimeError('iOS platform marker mismatch')
+    text = text.replace(mac, '').replace(win, '').replace(ios, '')
+    if platform == 'ios':
+        replace_once(async_block, '')
     if platform == 'windows':
         if store in text:
             raise RuntimeError('Windows 原始配置不应关闭 winstore')
@@ -90,13 +96,14 @@ def unified_configuration(data, platform):
         '      || (defined(_WIN32) && defined(_WIN64) && (defined(_M_X64) || defined(__x86_64__)) && !defined(_M_ARM64EC)))\n'
         '# error "OGPlay OpenSSL SDK：尚未支持此编译目标"\n'
         '#endif\n'
-        '#if defined(_WIN32)\n' + win + '#elif defined(__APPLE__) && defined(__MACH__)\n' + mac + '#endif\n')
+        '#if defined(_WIN32)\n' + win + '#elif defined(__APPLE__) && defined(__MACH__) && defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__)\n' + ios + '#elif defined(__APPLE__) && defined(__MACH__)\n' + mac + '#endif\n')
     marker = '# define OPENSSL_CONFIGURED_API 30500\n'
+    guard += '#if defined(__APPLE__) && defined(__MACH__) && defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__)\n' + async_block + '#endif\n'
     replace_once(marker, guard + marker)
     replace_once(store, '#if !defined(_WIN32)\n' + store + '#endif\n')
     replace_once(limbs, '#if defined(_WIN32)\n#  undef SIXTY_FOUR_BIT_LONG\n#  define SIXTY_FOUR_BIT\n#else\n' + limbs + '#endif\n')
-    rc4 = '# define RC4_INT unsigned ' + ('char' if platform == 'android' else 'int') + '\n'
-    replace_once(rc4, '#if defined(__ANDROID__)\n# define RC4_INT unsigned char\n#else\n# define RC4_INT unsigned int\n#endif\n')
+    rc4 = '# define RC4_INT unsigned ' + ('char' if platform in ('android', 'ios') else 'int') + '\n'
+    replace_once(rc4, '#if defined(__ANDROID__) || (defined(__APPLE__) && defined(__MACH__) && defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__))\n# define RC4_INT unsigned char\n#else\n# define RC4_INT unsigned int\n#endif\n')
     return text.encode('utf-8')
 
 
@@ -210,7 +217,7 @@ def verify(root, sdk):
     headers = parent / 'include' if m['shared_headers'] else root / 'include'
     verify_shared(headers, 'headers')
     configuration_hash = m.get('header_configuration', {}).get('configuration_sha256')
-    if configuration_hash and configuration_hash != record(headers / 'openssl/configuration.h', headers)['sha256']:
+    if configuration_hash and configuration_hash not in configuration_hashes(headers):
         raise RuntimeError('共用 configuration.h 与平台清单绑定的哈希不符')
     expected_names = set(m['link_order'])
     if not m['shared_headers']:
@@ -229,12 +236,55 @@ def verify(root, sdk):
         raise RuntimeError('验证结果与清单不符')
     print('SDK 复验通过：', root)
 
+def legacy_configuration(data):
+    text = data.decode('utf-8')
+    ios = '# ifndef OPENSSL_SYS_iOS\n#  define OPENSSL_SYS_iOS 1\n# endif\n'
+    text = text.replace('#elif defined(__APPLE__) && defined(__MACH__) && defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__)\n' + ios, '')
+    text = text.replace('#if defined(__APPLE__) && defined(__MACH__) && defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__)\n# ifndef OPENSSL_NO_ASYNC\n#  define OPENSSL_NO_ASYNC\n# endif\n#endif\n', '')
+    text = text.replace('#if defined(__ANDROID__) || (defined(__APPLE__) && defined(__MACH__) && defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__))', '#if defined(__ANDROID__)')
+    return text.encode('utf-8')
+
+
+def configuration_hashes(headers):
+    import hashlib
+    data = (headers / 'openssl/configuration.h').read_bytes()
+    return {hashlib.sha256(data).hexdigest(), hashlib.sha256(legacy_configuration(data)).hexdigest()}
+
+
+def verify_configurations(build, headers):
+    """Compare all macros: five unchanged legacy targets and upstream iOS output."""
+    from build_openssl import DEFAULT_ANDROID_SDK
+    selected = json.loads((build / 'build-config.json').read_text(encoding='utf-8'))
+    if (selected['platform'], selected['target_cpu']) != ('ios', 'arm64'):
+        raise RuntimeError('Six-target equivalence requires an iOS arm64 build')
+    legacy = legacy_configuration((headers / 'openssl/configuration.h').read_bytes())
+    targets = ['arm64-apple-macos13.3', 'x86_64-apple-macos13.3',
+               'aarch64-linux-android23', 'x86_64-pc-windows-msvc', 'x86_64-pc-linux-gnu']
+    def macros(command, path):
+        return set(run(command + ['-dM', '-E', '-x', 'c++', '-include', path, '/dev/null'], capture=True).splitlines())
+    with tempfile.TemporaryDirectory(dir=LOCAL) as tmp:
+        old = Path(tmp) / 'configuration.h'
+        old.write_bytes(legacy)
+        for target in targets:
+            cc = ['xcrun', 'clang++', '--target=' + target]
+            if macros(cc, old) != macros(cc, headers / 'openssl/configuration.h'):
+                raise RuntimeError('Legacy configuration macros changed: ' + target)
+            print('Legacy macro equivalence passed: ' + target)
+    result = verify_header_configuration(build, headers, DEFAULT_ANDROID_SDK)
+    print('Upstream iOS macro equivalence passed')
+    return result
+
+
 def self_test():
     store = '# ifndef OPENSSL_NO_WINSTORE\n#  define OPENSSL_NO_WINSTORE\n# endif\n'
     limbs = '#  define SIXTY_FOUR_BIT_LONG\n    /* clang-format on */\n    /* clang-format off */\n#  undef SIXTY_FOUR_BIT\n'
     base = '# define OPENSSL_CONFIGURED_API 30500\n' + store + limbs + '# define RC4_INT unsigned char\n'
     mac = '# ifndef OPENSSL_SYS_MACOSX\n#  define OPENSSL_SYS_MACOSX 1\n# endif\n' + base.replace('unsigned char', 'unsigned int')
     assert unified_configuration(base.encode(), 'android') == unified_configuration(mac.encode(), 'macos')
+    ios = mac.replace('OPENSSL_SYS_MACOSX', 'OPENSSL_SYS_iOS').replace('unsigned int', 'unsigned char')
+    ios = ios.replace('# define OPENSSL_CONFIGURED_API', '# ifndef OPENSSL_NO_ASYNC\n#  define OPENSSL_NO_ASYNC\n# endif\n# define OPENSSL_CONFIGURED_API')
+    assert unified_configuration(ios.encode(), 'ios') == unified_configuration(mac.encode(), 'macos')
+    assert b'OPENSSL_SYS_iOS' not in legacy_configuration(unified_configuration(ios.encode(), 'ios'))
     unix_comment = ' * Generated by configdata.pm from ../../openssl/Configurations/common0.tmpl, ../../openssl/Configurations/unix-Makefile.tmpl\n * via Makefile.in\n'
     windows_comment = ' * Generated by configdata.pm from ..\\..\\openssl\\Configurations\\common0.tmpl, ..\\..\\openssl\\Configurations\\windows-makefile.tmpl\n * via makefile.in\n'
     windows = windows_comment + '# ifndef OPENSSL_SYS_WIN64A\n#  define OPENSSL_SYS_WIN64A 1\n# endif\n' + base.replace(store, '').replace(limbs, limbs.replace('define SIXTY_FOUR_BIT_LONG', 'undef SIXTY_FOUR_BIT_LONG').replace('undef SIXTY_FOUR_BIT\n', 'define SIXTY_FOUR_BIT\n')).replace('unsigned char', 'unsigned int') + '# ifndef OPENSSL_NO_ZLIB\n'
@@ -303,7 +353,7 @@ def windows_header_self_test():
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('command', nargs='?', choices=['package-headers', 'package-licenses', 'package', 'verify', 'verify-headers', 'verify-licenses'])
+    p.add_argument('command', nargs='?', choices=['package-headers', 'package-licenses', 'package', 'verify', 'verify-headers', 'verify-licenses', 'verify-configurations', 'verify-manifests'])
     p.add_argument('--self-test', action='store_true')
     p.add_argument('--source', type=Path, default=ROOT / 'openssl')
     p.add_argument('--build', type=Path, action='append')
@@ -314,7 +364,7 @@ def main():
     p.add_argument('--android-sdk', type=Path, default=DEFAULT_ANDROID_SDK)
     from windows_openssl import add_arguments, set_options
     add_arguments(p)
-    p.add_argument('--platform', choices=['macos', 'android', 'windows', 'linux'])
+    p.add_argument('--platform', choices=['macos', 'android', 'windows', 'linux', 'ios'])
     p.add_argument('--cpu', choices=['arm64', 'x64'])
     a = p.parse_args()
     set_options(a)
@@ -338,6 +388,21 @@ def main():
         if not a.build or len(a.build) != 1:
             p.error('package 需要一个 --build')
         package(builds[0], a.destination.resolve(), a.android_sdk)
+    elif a.command == 'verify-configurations':
+        if not a.build or len(a.build) != 1:
+            p.error('verify-configurations needs one iOS --build')
+        verify_configurations(builds[0], headers.resolve())
+    elif a.command == 'verify-manifests':
+        verify_shared(a.destination / 'include', 'headers')
+        verify_shared(a.destination / 'licenses', 'licenses')
+        for path in sorted(a.destination.glob('*/release/manifest.json')):
+            m = json.loads(path.read_text(encoding='utf-8'))
+            if m['openssl_version'] != VERSION or m['source_sha256'] != SHA256 or m['files'] != files(path.parent):
+                raise RuntimeError('Manifest mismatch: ' + str(path))
+            bound = m.get('header_configuration', {}).get('configuration_sha256')
+            if bound and bound not in configuration_hashes(a.destination / 'include'):
+                raise RuntimeError('Configuration binding mismatch: ' + str(path))
+            print('Manifest verified:', path)
     elif a.command == 'verify':
         verify(a.sdk.resolve(), a.android_sdk)
     elif a.command in ('verify-headers', 'verify-licenses'):
